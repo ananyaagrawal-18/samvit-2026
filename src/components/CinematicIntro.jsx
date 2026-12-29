@@ -106,7 +106,7 @@ function drawBoltPolyline(ctx, points, alpha, coreWidth, outerColor) {
   ctx.restore();
 }
 
-export function CinematicIntro({ onComplete }) {
+export function CinematicIntro({ onComplete, skipGate = false }) {
   const canvasRef = useRef(null);
   const shakeRef = useRef(null);
   const flashRef = useRef(null);
@@ -115,7 +115,6 @@ export function CinematicIntro({ onComplete }) {
   const safetyTimerRef = useRef(null);
   const startTimeRef = useRef(0);
   const audioTriggeredRef = useRef({ buildUp: false, strike: false, chime: false });
-  const unlockInProgressRef = useRef(false);
   const finishedRef = useRef(false);
   const mutedRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
@@ -124,6 +123,10 @@ export function CinematicIntro({ onComplete }) {
     onCompleteRef.current = onComplete;
   }, [onComplete]);
 
+  // 'checking' -> briefly probe autoplay (<=150ms)
+  // 'gate'     -> browser blocked autoplay; show sleek 1-click "ENTER" curtain so thunder ALWAYS plays synced!
+  // 'playing'  -> full 4.9s cinematic lightning + thunder sequence running
+  const [mode, setMode] = useState(skipGate ? 'playing' : 'checking');
   const [phase, setPhase] = useState('buildup'); // buildup | strike | reveal | exit
   const [muted, setMuted] = useState(false);
 
@@ -135,50 +138,92 @@ export function CinematicIntro({ onComplete }) {
     onCompleteRef.current?.();
   }, []);
 
-  const activateAudioNow = useCallback(async ({ replayStrike = false } = {}) => {
-    if (unlockInProgressRef.current) return false;
-    unlockInProgressRef.current = true;
-    try {
-      thunderAudio.setMuted(false);
+  // Probe whether the browser allows unmuted autoplay right now
+  useEffect(() => {
+    if (skipGate) {
+      thunderAudio.ensureContext();
+      thunderAudio.resumeSync();
+      setMode('playing');
+      return undefined;
+    }
+
+    let cancelled = false;
+    thunderAudio.ensureContext();
+    thunderAudio.setMuted(false);
+
+    thunderAudio.unlockAndResume(180).then((running) => {
+      if (cancelled) return;
+      if (running) {
+        // Browser permits autoplay (e.g., Site Settings -> Sound: Allow) — launch immediately with sound!
+        mutedRef.current = false;
+        setMuted(false);
+        setMode('playing');
+      } else {
+        // Browser strictly blocked unmuted autoplay — show sleek 1-click entry for guaranteed thunder!
+        setMode('gate');
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [skipGate]);
+
+  const handleEnterWithSound = useCallback(
+    (e) => {
+      e?.stopPropagation?.();
       mutedRef.current = false;
       setMuted(false);
+      thunderAudio.setMuted(false);
+      thunderAudio.ensureContext();
+      // Synchronously unlock Web Audio right inside the real user gesture!
       thunderAudio.resumeSync();
-      const ok = await thunderAudio.unlockAndResume(280);
-      if (ok && !finishedRef.current) {
-        const elapsed = performance.now() - startTimeRef.current;
-        if (replayStrike) {
-          audioTriggeredRef.current.strike = true;
-          thunderAudio.playThunderStrike({ force: true });
-        } else if (elapsed < 950) {
-          if (!audioTriggeredRef.current.buildUp) {
-            audioTriggeredRef.current.buildUp = true;
-            thunderAudio.playAtmosphericBuildUp();
-          }
-        } else if (!audioTriggeredRef.current.strikePlayed) {
-          audioTriggeredRef.current.strike = true;
-          audioTriggeredRef.current.strikePlayed = true;
-          thunderAudio.playThunderStrike();
-        }
-      }
-      return ok;
-    } finally {
-      unlockInProgressRef.current = false;
-    }
+      setPhase('buildup');
+      setMode('playing');
+    },
+    []
+  );
+
+  const handleEnterSilently = useCallback((e) => {
+    e?.stopPropagation?.();
+    mutedRef.current = true;
+    setMuted(true);
+    thunderAudio.setMuted(true);
+    setPhase('buildup');
+    setMode('playing');
   }, []);
 
-  const handleToggleAudio = useCallback(
-    async (e) => {
-      e.stopPropagation();
-      const nextMuted = !mutedRef.current;
-      mutedRef.current = nextMuted;
-      setMuted(nextMuted);
-      thunderAudio.setMuted(nextMuted);
-      if (!nextMuted) {
-        await activateAudioNow({ replayStrike: true });
+  // Allow Enter / Space to start from the gate screen
+  useEffect(() => {
+    if (mode !== 'gate') return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleEnterWithSound();
       }
-    },
-    [activateAudioNow]
-  );
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mode, handleEnterWithSound]);
+
+  const handleToggleAudio = useCallback(async (e) => {
+    e.stopPropagation();
+    const nextMuted = !mutedRef.current;
+    mutedRef.current = nextMuted;
+    setMuted(nextMuted);
+    thunderAudio.setMuted(nextMuted);
+    if (!nextMuted) {
+      thunderAudio.resumeSync();
+      const ok = await thunderAudio.unlockAndResume(220);
+      if (ok && !finishedRef.current) {
+        const elapsed = performance.now() - startTimeRef.current;
+        if (elapsed >= 950) {
+          audioTriggeredRef.current.strike = true;
+          thunderAudio.playThunderStrike({ force: true });
+        }
+      }
+    }
+  }, []);
 
   const handleSkip = useCallback(
     (e) => {
@@ -189,50 +234,25 @@ export function CinematicIntro({ onComplete }) {
     [finishIntro]
   );
 
-  // Silently unlock audio on first click/tap anywhere if browser restricted autoplay
-  const handleAnyGestureUnlock = useCallback(() => {
-    if (!mutedRef.current && !thunderAudio.isRunning()) {
-      activateAudioNow({ replayStrike: false });
-    }
-  }, [activateAudioNow]);
-
   useEffect(() => {
-    // Reset cleanly on every mount / replay (StrictMode safe!)
+    if (mode !== 'playing') return undefined;
+
+    // Reset cleanly on every launch / replay
     finishedRef.current = false;
-    unlockInProgressRef.current = false;
-    audioTriggeredRef.current = { buildUp: false, strike: false, strikePlayed: false, chime: false };
+    audioTriggeredRef.current = { buildUp: false, strike: false, chime: false };
     startTimeRef.current = performance.now();
-    let cancelled = false;
 
-    // Pre-create context + cached noise buffers immediately so t=0.95s has ZERO lag
-    thunderAudio.ensureContext();
-    thunderAudio.setMuted(false);
-    thunderAudio.unlockAndResume(200).then((running) => {
-      if (cancelled || finishedRef.current) return;
-      if (running) {
-        const elapsed = performance.now() - startTimeRef.current;
-        if (elapsed < 950 && !audioTriggeredRef.current.buildUp) {
-          audioTriggeredRef.current.buildUp = true;
-          thunderAudio.playAtmosphericBuildUp();
-        }
-      }
-    });
-
-    // Global keydown listener to unlock audio on first key press
-    const onFirstKey = () => {
-      if (!mutedRef.current && !thunderAudio.isRunning()) {
-        activateAudioNow({ replayStrike: false });
-      }
-    };
-    window.addEventListener('keydown', onFirstKey, { once: true });
+    // Immediately fire rising storm build-up if audio is running & unmuted
+    if (!mutedRef.current && thunderAudio.isRunning()) {
+      audioTriggeredRef.current.buildUp = true;
+      thunderAudio.playAtmosphericBuildUp();
+    }
 
     const canvas = canvasRef.current;
     if (!canvas) {
       safetyTimerRef.current = setTimeout(finishIntro, INTRO_DURATION);
       return () => {
-        cancelled = true;
         clearTimeout(safetyTimerRef.current);
-        window.removeEventListener('keydown', onFirstKey);
       };
     }
 
@@ -304,7 +324,7 @@ export function CinematicIntro({ onComplete }) {
     safetyTimerRef.current = setTimeout(finishIntro, INTRO_DURATION + 450);
 
     const animate = (now) => {
-      if (cancelled || finishedRef.current) return;
+      if (finishedRef.current) return;
 
       const elapsed = Math.max(0, now - startTimeRef.current);
       const t = Math.min(1, elapsed / INTRO_DURATION);
@@ -382,10 +402,7 @@ export function CinematicIntro({ onComplete }) {
       if (elapsed >= 950 && elapsed < 2100) {
         if (!audioTriggeredRef.current.strike) {
           audioTriggeredRef.current.strike = true;
-          const played = thunderAudio.playThunderStrike();
-          if (played) {
-            audioTriggeredRef.current.strikePlayed = true;
-          }
+          thunderAudio.playThunderStrike();
         }
         if (!burstSpawned) {
           burstSpawned = true;
@@ -552,27 +569,71 @@ export function CinematicIntro({ onComplete }) {
     rafRef.current = requestAnimationFrame(animate);
 
     return () => {
-      cancelled = true;
       cancelAnimationFrame(rafRef.current);
       clearTimeout(safetyTimerRef.current);
       window.removeEventListener('resize', setCanvasSize);
-      window.removeEventListener('keydown', onFirstKey);
     };
-  }, [finishIntro, activateAudioNow]);
+  }, [mode, finishIntro]);
 
   return (
     <motion.div
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } }}
-      onPointerDown={handleAnyGestureUnlock}
-      className="fixed inset-0 z-[100] bg-[#040709] overflow-hidden flex items-center justify-center select-none cursor-pointer"
+      onClick={mode === 'gate' ? handleEnterWithSound : undefined}
+      className={`fixed inset-0 z-[100] bg-[#040709] overflow-hidden flex items-center justify-center select-none ${
+        mode === 'gate' ? 'cursor-pointer' : ''
+      }`}
       role="dialog"
       aria-label="SAMVIT 2026 cinematic opening sequence"
     >
+      {/* Sleek 1-click entry curtain shown ONLY when the browser blocked unmuted autoplay */}
+      <AnimatePresence>
+        {mode === 'gate' && (
+          <motion.div
+            key="entry-gate"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 1.06, transition: { duration: 0.28 } }}
+            className="relative z-30 flex flex-col items-center px-6 text-center"
+          >
+            <div
+              className="pointer-events-none absolute w-[420px] h-[420px] rounded-full blur-[120px] opacity-28"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(0,229,163,0.45) 0%, rgba(0,229,255,0.22) 50%, transparent 80%)',
+              }}
+            />
+
+            <div className="relative mb-3 inline-flex items-center gap-2 font-mono text-[10px] sm:text-xs tracking-[0.38em] uppercase text-summit/90">
+              <Zap className="w-3.5 h-3.5 fill-summit/40" />
+              <span>SAMVIT 2026</span>
+              <Zap className="w-3.5 h-3.5 fill-summit/40" />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleEnterWithSound}
+              className="relative group btn-summit rounded-full px-9 py-4 text-xs sm:text-sm font-orbitron font-bold uppercase tracking-[0.24em] inline-flex items-center gap-3"
+            >
+              <Volume2 className="w-4 h-4" />
+              <span>Enter Experience</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleEnterSilently}
+              className="relative mt-5 font-mono text-[10px] uppercase tracking-[0.22em] text-ice/45 hover:text-ice/80 transition-colors"
+            >
+              Enter without sound
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Subtle camera shake container */}
       <div
         ref={shakeRef}
-        className="absolute inset-0 will-change-transform"
+        className={`absolute inset-0 will-change-transform ${mode === 'playing' ? 'opacity-100' : 'opacity-0'}`}
         style={{ transform: 'translate3d(0, 0, 0)' }}
       >
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
@@ -592,7 +653,7 @@ export function CinematicIntro({ onComplete }) {
 
       {/* Center build-up cue */}
       <AnimatePresence>
-        {phase === 'buildup' && (
+        {mode === 'playing' && phase === 'buildup' && (
           <motion.div
             key="buildup-cue"
             initial={{ opacity: 0, letterSpacing: '0.45em' }}
@@ -610,7 +671,7 @@ export function CinematicIntro({ onComplete }) {
 
       {/* SAMVIT luminous metallic wordmark reveal */}
       <AnimatePresence>
-        {(phase === 'reveal' || phase === 'exit') && (
+        {(mode === 'playing' && (phase === 'reveal' || phase === 'exit')) && (
           <motion.div
             key="samvit-wordmark"
             initial={{ opacity: 0, scale: 0.85 }}
@@ -663,6 +724,7 @@ export function CinematicIntro({ onComplete }) {
       </AnimatePresence>
 
       {/* Bottom utility controls */}
+      {mode === 'playing' && (
       <div className="fixed bottom-8 left-6 right-6 z-30 flex items-center justify-between gap-4">
         <button
           type="button"
@@ -697,6 +759,7 @@ export function CinematicIntro({ onComplete }) {
           <FastForward className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 text-summit" />
         </button>
       </div>
+      )}
 
       {/* Bottom progress bar */}
       <div className="fixed bottom-0 left-0 right-0 h-[2px] bg-white/10 z-30">

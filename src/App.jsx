@@ -106,7 +106,11 @@ export default function App() {
       {/* Persistent cinematic opening sequence (plays once per visit, replayable anytime) */}
       <AnimatePresence mode="wait">
         {showIntro && (
-          <CinematicIntro key={introKey} onComplete={handleIntroComplete} />
+          <CinematicIntro
+            key={introKey}
+            skipGate={introKey > 0}
+            onComplete={handleIntroComplete}
+          />
         )}
       </AnimatePresence>
 
