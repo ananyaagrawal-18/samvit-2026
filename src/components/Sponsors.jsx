@@ -1,17 +1,33 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { ChevronRight, Hexagon, Cpu, Globe, Shield, Layers, Sparkles } from 'lucide-react';
+import { ChevronRight, Hexagon, Cpu, Globe, Shield, Layers, Sparkles, ExternalLink } from 'lucide-react';
 import { useEvent } from '../context/EventContext';
 
 const ICONS = [Hexagon, Cpu, Globe, Shield, Layers, Sparkles];
 
+function getFlatSponsors(sponsorsConfig) {
+  if (!sponsorsConfig) return [];
+  if (Array.isArray(sponsorsConfig.list)) {
+    return sponsorsConfig.list;
+  }
+  const title = (sponsorsConfig.titleTier || []).map((s) => ({
+    ...s,
+    tier: s.tier || 'Title Partner',
+  }));
+  const gold = (sponsorsConfig.goldTier || []).map((s) => ({
+    ...s,
+    tier: s.tier || 'Gold Partner',
+  }));
+  const eco = (sponsorsConfig.ecosystemTier || []).map((s) => ({
+    ...s,
+    tier: s.tier || 'Ecosystem Partner',
+  }));
+  return [...title, ...gold, ...eco];
+}
+
 export function Sponsors() {
   const { config: eventConfig } = useEvent();
-  const allSponsors = [
-    ...eventConfig.sponsors.titleTier,
-    ...eventConfig.sponsors.goldTier,
-    ...eventConfig.sponsors.ecosystemTier.slice(0, 2),
-  ];
+  const allSponsors = getFlatSponsors(eventConfig.sponsors);
 
   return (
     <section id="sponsors" className="relative py-24 sm:py-32 overflow-hidden">
@@ -47,8 +63,8 @@ export function Sponsors() {
               Building a Smarter Tomorrow <span className="text-summit-accent">Together</span>
             </h2>
             <p className="mt-4 text-sm sm:text-base text-ice/66 leading-relaxed">
-              Dedicated sponsor placeholder tiles ready for your official technology partners,
-              communities, and institutional backers.
+              Proudly supported by forward-thinking partners powering innovation, mentorship, and
+              rewards at SAMVIT 2026.
             </p>
             <a
               href={`mailto:${eventConfig.contact.email}?subject=SAMVIT%202026%20Sponsorship%20Inquiry`}
@@ -59,27 +75,65 @@ export function Sponsors() {
             </a>
           </motion.div>
 
-          {/* Right sleek 2x3 glass partner logo grid */}
+          {/* Right sleek responsive glass partner logo grid */}
           <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-4">
             {allSponsors.map((partner, idx) => {
               const Icon = ICONS[idx % ICONS.length];
+              const isLink = Boolean(partner.website && partner.website.trim());
+              const Wrapper = isLink ? 'a' : 'div';
+              const wrapperProps = isLink
+                ? {
+                    href: /^https?:\/\//i.test(partner.website)
+                      ? partner.website
+                      : `https://${partner.website}`,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                  }
+                : {};
+
               return (
                 <motion.div
-                  key={partner.name}
+                  key={`${partner.name}-${idx}`}
                   initial={{ opacity: 0, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
-                  transition={{ delay: idx * 0.06, duration: 0.55 }}
-                  className="group relative h-28 sm:h-32 rounded-xl summit-panel flex flex-col items-center justify-center text-center px-4 overflow-hidden transition-all duration-300 hover:border-summit/55 hover:-translate-y-1 hover:shadow-[0_14px_38px_rgba(0,0,0,0.55),0_0_24px_rgba(0,229,163,0.16)]"
+                  transition={{ delay: idx * 0.05, duration: 0.55 }}
                 >
-                  <div className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-summit/10 to-transparent" />
-                  <Icon className="w-5 h-5 text-summit/70 group-hover:text-summit transition-colors mb-2" />
-                  <span className="font-display font-bold text-xs sm:text-sm tracking-[0.1em] text-ice/88 group-hover:text-white transition-colors">
-                    {partner.name}
-                  </span>
-                  <span className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-ice/42">
-                    {partner.subtitle}
-                  </span>
+                  <Wrapper
+                    {...wrapperProps}
+                    className={`group relative h-32 rounded-xl summit-panel flex flex-col items-center justify-center text-center px-4 overflow-hidden transition-all duration-300 hover:border-summit/55 hover:-translate-y-1 hover:shadow-[0_14px_38px_rgba(0,0,0,0.55),0_0_24px_rgba(0,229,163,0.16)] ${
+                      isLink ? 'cursor-pointer' : ''
+                    }`}
+                  >
+                    <div className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-summit/10 to-transparent" />
+
+                    {partner.tier && (
+                      <span className="absolute top-2.5 left-3 font-mono text-[8px] uppercase tracking-[0.18em] text-summit/70">
+                        {partner.tier}
+                      </span>
+                    )}
+
+                    {isLink && (
+                      <ExternalLink className="w-3 h-3 text-ice/35 group-hover:text-summit absolute top-2.5 right-2.5 transition-colors" />
+                    )}
+
+                    {partner.logoUrl ? (
+                      <img
+                        src={partner.logoUrl}
+                        alt={partner.name}
+                        className="max-h-10 max-w-[120px] object-contain mb-2"
+                      />
+                    ) : (
+                      <Icon className="w-5 h-5 text-summit/70 group-hover:text-summit transition-colors mb-2 mt-2" />
+                    )}
+
+                    <span className="font-display font-bold text-xs sm:text-sm tracking-[0.08em] text-ice/90 group-hover:text-white transition-colors line-clamp-1">
+                      {partner.name}
+                    </span>
+                    <span className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.16em] text-ice/45 line-clamp-1">
+                      {partner.subtitle}
+                    </span>
+                  </Wrapper>
                 </motion.div>
               );
             })}

@@ -21,6 +21,7 @@ import {
   Clock,
   Menu,
   X,
+  Handshake,
 } from 'lucide-react';
 import { useEvent } from '../context/EventContext';
 import { SamvitLogo } from './SamvitLogo';
@@ -28,9 +29,37 @@ import { SamvitLogo } from './SamvitLogo';
 const NAV_ITEMS = [
   { id: 'teams', label: 'Registered Teams', icon: Users },
   { id: 'partner', label: 'Partner Payment Link', icon: Link2 },
+  { id: 'sponsors', label: 'Sponsors Editor', icon: Handshake },
   { id: 'content', label: 'Site Content', icon: SlidersHorizontal },
   { id: 'timeline', label: 'Timeline Editor', icon: CalendarClock },
 ];
+
+function normalizeSponsorsList(sponsorsConfig) {
+  if (!sponsorsConfig) return [];
+  if (Array.isArray(sponsorsConfig.list)) return sponsorsConfig.list;
+  const title = (sponsorsConfig.titleTier || []).map((s) => ({
+    name: s.name || '',
+    subtitle: s.subtitle || '',
+    tier: 'Title Partner',
+    website: s.website || '',
+    logoUrl: s.logoUrl || '',
+  }));
+  const gold = (sponsorsConfig.goldTier || []).map((s) => ({
+    name: s.name || '',
+    subtitle: s.subtitle || '',
+    tier: 'Gold Partner',
+    website: s.website || '',
+    logoUrl: s.logoUrl || '',
+  }));
+  const eco = (sponsorsConfig.ecosystemTier || []).map((s) => ({
+    name: s.name || '',
+    subtitle: s.subtitle || '',
+    tier: 'Ecosystem Partner',
+    website: s.website || '',
+    logoUrl: s.logoUrl || '',
+  }));
+  return [...title, ...gold, ...eco];
+}
 
 const STATUS_STYLES = {
   Approved: 'border-summit/45 bg-summit/12 text-summit',
@@ -104,6 +133,12 @@ export function AdminDashboard({ onBackToSite }) {
   useEffect(() => {
     setTimelineDraft(config.timeline);
   }, [config.timeline]);
+
+  // Editable Sponsors draft
+  const [sponsorsDraft, setSponsorsDraft] = useState(() => normalizeSponsorsList(config.sponsors));
+  useEffect(() => {
+    setSponsorsDraft(normalizeSponsorsList(config.sponsors));
+  }, [config.sponsors]);
 
   const showToast = (msg) => {
     setToast(msg);
@@ -284,6 +319,49 @@ export function AdminDashboard({ onBackToSite }) {
   const saveTimeline = async () => {
     const res = await updateTimeline(timelineDraft);
     showToast(res?.ok === false ? `Error: ${res.error}` : 'Timeline saved & live on main site!');
+  };
+
+  const updateSponsorField = (index, field, val) => {
+    setSponsorsDraft((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, [field]: val } : item))
+    );
+  };
+
+  const addSponsorItem = () => {
+    setSponsorsDraft((prev) => [
+      ...prev,
+      {
+        name: 'NEW SPONSOR',
+        subtitle: 'Partner Tagline',
+        tier: 'Gold Partner',
+        website: '',
+        logoUrl: '',
+      },
+    ]);
+  };
+
+  const removeSponsorItem = (index) => {
+    setSponsorsDraft((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const moveSponsorItem = (index, dir) => {
+    const target = index + dir;
+    if (target < 0 || target >= sponsorsDraft.length) return;
+    const copy = [...sponsorsDraft];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(target, 0, moved);
+    setSponsorsDraft(copy);
+  };
+
+  const saveSponsors = async () => {
+    const res = await updateConfig((prev) => ({
+      ...prev,
+      sponsors: {
+        ...prev.sponsors,
+        list: sponsorsDraft,
+      },
+    }));
+    showToast(res?.ok === false ? `Error: ${res.error}` : 'Sponsors saved & live on main site!');
   };
 
   const handleResetAll = async () => {
@@ -804,7 +882,143 @@ export function AdminDashboard({ onBackToSite }) {
             </form>
           )}
 
-          {/* === TAB 3: SITE CONTENT EDITOR === */}
+          {/* === TAB 3: SPONSORS EDITOR === */}
+          {tab === 'sponsors' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-display font-bold text-xl text-white">
+                    Live Sponsors &amp; Partners Editor
+                  </h2>
+                  <p className="text-sm text-ice/60 mt-1">
+                    Add, edit, reorder, or remove sponsors with name, tier, subtitle, website link, and optional logo image URL. Changes sync live to the main website.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={addSponsorItem}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-summit/45 bg-summit/12 px-4 py-2.5 text-xs font-heading font-semibold text-summit hover:bg-summit/20 transition-colors"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Sponsor</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveSponsors}
+                    className="btn-summit rounded-xl px-5 py-2.5 text-xs font-heading font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>Save Sponsors</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {sponsorsDraft.map((item, idx) => (
+                  <div
+                    key={`sponsor-${idx}`}
+                    className="rounded-2xl summit-panel p-5 space-y-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-mono text-xs uppercase tracking-[0.2em] text-summit">
+                        Sponsor {String(idx + 1).padStart(2, '0')} · {item.tier || 'Partner'}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => moveSponsorItem(idx, -1)}
+                          disabled={idx === 0}
+                          className="w-8 h-8 rounded-lg border border-white/12 flex items-center justify-center text-ice/65 hover:text-summit hover:border-summit/45 disabled:opacity-30"
+                          title="Move up"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveSponsorItem(idx, 1)}
+                          disabled={idx === sponsorsDraft.length - 1}
+                          className="w-8 h-8 rounded-lg border border-white/12 flex items-center justify-center text-ice/65 hover:text-summit hover:border-summit/45 disabled:opacity-30"
+                          title="Move down"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeSponsorItem(idx)}
+                          className="w-8 h-8 rounded-lg border border-white/12 flex items-center justify-center text-ice/50 hover:text-rose-300 hover:border-rose-400/40"
+                          title="Delete sponsor"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className={labelCls}>Sponsor Name</label>
+                        <input
+                          value={item.name}
+                          onChange={(e) => updateSponsorField(idx, 'name', e.target.value)}
+                          placeholder="Acme Cloud"
+                          className={inputCls}
+                        />
+                      </div>
+                      <div>
+                        <label className={labelCls}>Tier</label>
+                        <select
+                          value={item.tier || 'Gold Partner'}
+                          onChange={(e) => updateSponsorField(idx, 'tier', e.target.value)}
+                          className={`${inputCls} bg-[#060C0E]`}
+                        >
+                          <option value="Title Partner">Title Partner</option>
+                          <option value="Gold Partner">Gold Partner</option>
+                          <option value="Silver Partner">Silver Partner</option>
+                          <option value="Ecosystem Partner">Ecosystem Partner</option>
+                          <option value="Community Partner">Community Partner</option>
+                          <option value="Promotional Partner">Promotional Partner</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className={labelCls}>Subtitle / Role</label>
+                        <input
+                          value={item.subtitle}
+                          onChange={(e) => updateSponsorField(idx, 'subtitle', e.target.value)}
+                          placeholder="Official Cloud Partner"
+                          className={inputCls}
+                        />
+                      </div>
+                      <div className="sm:col-span-2 lg:col-span-1">
+                        <label className={labelCls}>Website URL (Optional)</label>
+                        <input
+                          value={item.website || ''}
+                          onChange={(e) => updateSponsorField(idx, 'website', e.target.value)}
+                          placeholder="https://sponsor.com"
+                          className={inputCls}
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className={labelCls}>Logo Image URL (Optional)</label>
+                        <input
+                          value={item.logoUrl || ''}
+                          onChange={(e) => updateSponsorField(idx, 'logoUrl', e.target.value)}
+                          placeholder="https://.../logo.png (leave blank for icon)"
+                          className={inputCls}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {sponsorsDraft.length === 0 && (
+                  <div className="rounded-2xl summit-panel p-10 text-center text-sm text-ice/50">
+                    No sponsors added yet. Click &quot;Add Sponsor&quot; above to add one!
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* === TAB 4: SITE CONTENT EDITOR === */}
           {tab === 'content' && (
             <form onSubmit={saveContent} className="space-y-6">
               {/* Event Details */}
