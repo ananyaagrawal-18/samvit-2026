@@ -49,7 +49,7 @@ export function Domains({ onRegisterClick }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.65 }}
-          className="max-w-xl mb-12"
+          className="max-w-xl mb-10 sm:mb-12 text-center sm:text-left mx-auto sm:mx-0"
         >
           <div className="inline-flex items-center gap-3 mb-3 font-mono text-[11px] uppercase tracking-[0.26em] text-summit">
             <span>Hackathon Domains</span>
@@ -92,7 +92,7 @@ export function Domains({ onRegisterClick }) {
                     setActiveDomain(domain);
                   }
                 }}
-                className="group relative rounded-2xl summit-panel p-6 sm:p-7 min-h-[260px] flex flex-col justify-between overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1.5 hover:border-summit/55 hover:shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_28px_rgba(0,229,163,0.16)]"
+                className="group relative rounded-2xl summit-panel p-5 sm:p-7 min-h-[195px] sm:min-h-[260px] flex flex-col justify-between overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1.5 hover:border-summit/55 hover:shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_28px_rgba(0,229,163,0.16)]"
               >
                 {/* Hover top accent line */}
                 <div

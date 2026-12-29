@@ -33,27 +33,27 @@ export function GetInvolved({ onRegisterClick }) {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.7 }}
-          className="max-w-2xl"
+          className="max-w-2xl text-center sm:text-left mx-auto sm:mx-0"
         >
-          <div className="inline-flex items-center gap-3 mb-3 font-mono text-[11px] uppercase tracking-[0.26em] text-summit">
+          <div className="inline-flex items-center gap-3 mb-3 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-summit">
             <span>Get Involved</span>
             <span className="w-8 h-[1px] bg-summit/55" />
           </div>
 
-          <h2 className="font-display font-bold text-3xl sm:text-5xl lg:text-[3.5rem] leading-[1.06] tracking-[-0.02em] text-white">
+          <h2 className="font-display font-bold text-3xl sm:text-5xl lg:text-[3.5rem] leading-[1.08] sm:leading-[1.06] tracking-[-0.02em] text-white">
             Your Idea Could{' '}
             <span className="text-summit-accent">Change Everything.</span>
           </h2>
 
-          <p className="mt-5 max-w-lg text-sm sm:text-base text-ice/66 leading-relaxed">
+          <p className="mt-4 sm:mt-5 max-w-lg mx-auto sm:mx-0 text-sm sm:text-base text-ice/66 leading-relaxed">
             {eventConfig.cta.subheading}
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-4">
+          <div className="mt-8 sm:mt-9 grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3 sm:gap-4">
             <button
               type="button"
               onClick={onRegisterClick}
-              className="btn-summit rounded-md px-7 py-3.5 text-sm font-heading font-bold tracking-[0.04em] inline-flex items-center gap-2"
+              className="w-full sm:w-auto btn-summit rounded-lg sm:rounded-md px-7 py-3.5 text-sm font-heading font-bold tracking-[0.04em] inline-flex items-center justify-center gap-2"
             >
               <span>Register Now</span>
               <ChevronRight className="w-4 h-4 stroke-[2.5]" />
@@ -62,7 +62,7 @@ export function GetInvolved({ onRegisterClick }) {
             <button
               type="button"
               onClick={scrollToContact}
-              className="group rounded-md border border-ice/22 bg-void/50 backdrop-blur-md px-7 py-3.5 text-sm font-heading font-semibold tracking-[0.04em] text-ice/88 hover:border-summit/60 hover:text-white transition-all inline-flex items-center gap-2"
+              className="w-full sm:w-auto group rounded-lg sm:rounded-md border border-ice/22 bg-void/50 backdrop-blur-md px-7 py-3.5 text-sm font-heading font-semibold tracking-[0.04em] text-ice/88 hover:border-summit/60 hover:text-white transition-all inline-flex items-center justify-center gap-2"
             >
               <span>Learn More</span>
               <ChevronRight className="w-4 h-4 text-summit transition-transform group-hover:translate-x-0.5" />
@@ -70,7 +70,7 @@ export function GetInvolved({ onRegisterClick }) {
           </div>
 
           {eventConfig.partnerLink?.mode !== 'form' && eventConfig.partnerLink?.url && (
-            <div className="mt-5">
+            <div className="mt-5 flex justify-center sm:justify-start">
               <a
                 href={eventConfig.partnerLink.url}
                 target="_blank"

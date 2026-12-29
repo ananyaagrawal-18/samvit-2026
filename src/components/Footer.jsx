@@ -36,9 +36,9 @@ export function Footer({ onReplayIntro, onOpenAdmin }) {
 
       <div className="max-w-7xl mx-auto px-5 sm:px-8">
         {/* Top split: Left "Let's Connect", Right glowing dark architectural map with pin */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center pb-16 border-b border-white/[0.07]">
-          <div className="lg:col-span-6">
-            <div className="inline-flex items-center gap-3 mb-3 font-mono text-[11px] uppercase tracking-[0.26em] text-summit">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center pb-12 sm:pb-16 border-b border-white/[0.07]">
+          <div className="lg:col-span-6 text-center sm:text-left">
+            <div className="inline-flex items-center gap-3 mb-3 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-summit">
               <span>Contact Us</span>
               <span className="w-8 h-[1px] bg-summit/55" />
             </div>
@@ -47,35 +47,35 @@ export function Footer({ onReplayIntro, onOpenAdmin }) {
               Let&apos;s <span className="text-summit-accent">Connect</span>
             </h2>
 
-            <p className="mt-4 text-sm sm:text-base text-ice/62 max-w-md">
+            <p className="mt-4 text-sm sm:text-base text-ice/62 max-w-md mx-auto sm:mx-0">
               Have questions about tracks, team rules, or sponsorship? We&apos;d love to hear from you.
             </p>
 
-            {/* Clean inline contact row */}
-            <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm text-ice/75">
+            {/* Clean contact rows */}
+            <div className="mt-6 sm:mt-7 flex flex-col sm:flex-row sm:flex-wrap items-center sm:items-start gap-x-7 gap-y-3 text-sm text-ice/75">
               <a
                 href={`mailto:${eventConfig.contact.email}`}
                 className="inline-flex items-center gap-2.5 hover:text-summit transition-colors"
               >
-                <Mail className="w-4 h-4 text-summit" />
+                <Mail className="w-4 h-4 text-summit shrink-0" />
                 <span>{eventConfig.contact.email}</span>
               </a>
               <span className="inline-flex items-center gap-2.5">
-                <Phone className="w-4 h-4 text-summit" />
+                <Phone className="w-4 h-4 text-summit shrink-0" />
                 <span>{eventConfig.contact.phone}</span>
               </span>
               <span className="inline-flex items-center gap-2.5">
-                <MapPin className="w-4 h-4 text-cyan-electric" />
+                <MapPin className="w-4 h-4 text-cyan-electric shrink-0" />
                 <span>{eventConfig.contact.address}</span>
               </span>
             </div>
 
-            <div className="mt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-ice/48">
+            <div className="mt-4 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.14em] text-ice/48">
               {eventConfig.contact.institution} · {eventConfig.contact.department}
             </div>
 
-            {/* Social icon pills + Replay Intro */}
-            <div className="mt-7 flex flex-wrap items-center gap-2.5">
+            {/* Perfectly aligned Social icon pills + Replay Intro + Admin */}
+            <div className="mt-7 flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
               {eventConfig.contact.socials.map((s) => (
                 <a
                   key={s.name}
@@ -93,7 +93,7 @@ export function Footer({ onReplayIntro, onOpenAdmin }) {
               <button
                 type="button"
                 onClick={onReplayIntro}
-                className="ml-1 inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-4 h-10 font-mono text-[11px] uppercase tracking-[0.14em] text-ice/72 hover:border-summit/55 hover:text-summit transition-all"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.03] px-4 h-10 font-mono text-[11px] uppercase tracking-[0.14em] text-ice/72 hover:border-summit/55 hover:text-summit transition-all"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Replay Intro</span>
@@ -145,7 +145,7 @@ export function Footer({ onReplayIntro, onOpenAdmin }) {
                     <MapPin className="w-6 h-6 text-[#03120E] stroke-[2.2]" />
                   </span>
                 </div>
-                <div className="mt-3 rounded-full border border-summit/35 bg-[#040709]/85 backdrop-blur-md px-3.5 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-summit">
+                <div className="mt-3 max-w-[85%] truncate rounded-full border border-summit/35 bg-[#040709]/85 backdrop-blur-md px-3.5 py-1 font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.16em] text-summit text-center">
                   {eventConfig.meta.venue}
                 </div>
               </div>
@@ -173,7 +173,7 @@ export function Footer({ onReplayIntro, onOpenAdmin }) {
               ))}
             </div>
           </div>
-          <span className="font-mono text-[11px]">{eventConfig.contact.copyright}</span>
+          <span className="font-mono text-[10px] sm:text-[11px] text-center md:text-right">{eventConfig.contact.copyright}</span>
         </div>
       </div>
     </footer>

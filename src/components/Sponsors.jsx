@@ -46,37 +46,39 @@ export function Sponsors() {
       />
 
       <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left editorial heading */}
           <motion.div
             initial={{ opacity: 0, x: -24 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.65 }}
-            className="lg:col-span-5"
+            className="lg:col-span-5 text-center lg:text-left"
           >
-            <div className="inline-flex items-center gap-3 mb-3 font-mono text-[11px] uppercase tracking-[0.26em] text-summit">
+            <div className="inline-flex items-center gap-3 mb-3 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-summit">
               <span>Our Sponsors</span>
               <span className="w-8 h-[1px] bg-summit/55" />
             </div>
             <h2 className="font-display font-bold text-3xl sm:text-5xl leading-[1.08] tracking-[-0.02em] text-white">
               Building a Smarter Tomorrow <span className="text-summit-accent">Together</span>
             </h2>
-            <p className="mt-4 text-sm sm:text-base text-ice/66 leading-relaxed">
+            <p className="mt-4 text-sm sm:text-base text-ice/66 leading-relaxed max-w-md mx-auto lg:mx-0">
               Proudly supported by forward-thinking partners powering innovation, mentorship, and
               rewards at SAMVIT 2026.
             </p>
-            <a
-              href={`mailto:${eventConfig.contact.email}?subject=SAMVIT%202026%20Sponsorship%20Inquiry`}
-              className="mt-8 btn-summit rounded-md px-6 py-3 text-xs sm:text-sm font-heading font-bold tracking-[0.04em] inline-flex items-center gap-1.5"
-            >
-              <span>Become a Sponsor</span>
-              <ChevronRight className="w-4 h-4 stroke-[2.5]" />
-            </a>
+            <div className="mt-7 sm:mt-8 flex justify-center lg:justify-start">
+              <a
+                href={`mailto:${eventConfig.contact.email}?subject=SAMVIT%202026%20Sponsorship%20Inquiry`}
+                className="w-full sm:w-auto btn-summit rounded-lg sm:rounded-md px-6 py-3.5 sm:py-3 text-xs sm:text-sm font-heading font-bold tracking-[0.04em] inline-flex items-center justify-center gap-1.5"
+              >
+                <span>Become a Sponsor</span>
+                <ChevronRight className="w-4 h-4 stroke-[2.5]" />
+              </a>
+            </div>
           </motion.div>
 
           {/* Right sleek responsive glass partner logo grid */}
-          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
             {allSponsors.map((partner, idx) => {
               const Icon = ICONS[idx % ICONS.length];
               const isLink = Boolean(partner.website && partner.website.trim());
@@ -101,14 +103,14 @@ export function Sponsors() {
                 >
                   <Wrapper
                     {...wrapperProps}
-                    className={`group relative h-32 rounded-xl summit-panel flex flex-col items-center justify-center text-center px-4 overflow-hidden transition-all duration-300 hover:border-summit/55 hover:-translate-y-1 hover:shadow-[0_14px_38px_rgba(0,0,0,0.55),0_0_24px_rgba(0,229,163,0.16)] ${
+                    className={`group relative h-28 sm:h-32 rounded-xl summit-panel flex flex-col items-center justify-center text-center px-3 sm:px-4 pt-5 overflow-hidden transition-all duration-300 hover:border-summit/55 hover:-translate-y-1 hover:shadow-[0_14px_38px_rgba(0,0,0,0.55),0_0_24px_rgba(0,229,163,0.16)] ${
                       isLink ? 'cursor-pointer' : ''
                     }`}
                   >
                     <div className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-summit/10 to-transparent" />
 
                     {partner.tier && (
-                      <span className="absolute top-2.5 left-3 font-mono text-[8px] uppercase tracking-[0.18em] text-summit/70">
+                      <span className="absolute top-2 left-2.5 right-7 text-left truncate font-mono text-[8px] uppercase tracking-[0.14em] text-summit/70">
                         {partner.tier}
                       </span>
                     )}

@@ -49,7 +49,7 @@ export function Navbar({ onRegisterClick, onReplayIntro, onOpenAdmin }) {
             : 'bg-gradient-to-b from-[#040709]/80 to-transparent border-b border-transparent'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-5 sm:px-8 h-20 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between gap-4">
           {/* Left: SAMVIT brand mark */}
           <a
             href="#home"
@@ -147,7 +147,7 @@ export function Navbar({ onRegisterClick, onReplayIntro, onOpenAdmin }) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -16 }}
             transition={{ duration: 0.25 }}
-            className="fixed inset-x-4 top-24 z-40 rounded-2xl border border-summit/25 bg-[#060E10]/96 backdrop-blur-2xl p-6 shadow-2xl lg:hidden"
+            className="fixed inset-x-4 top-20 z-40 rounded-2xl border border-summit/25 bg-[#060E10]/96 backdrop-blur-2xl p-5 shadow-2xl lg:hidden"
           >
             <nav className="flex flex-col gap-1">
               {eventConfig.navLinks.map((link) => (

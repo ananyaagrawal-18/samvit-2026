@@ -725,7 +725,7 @@ export function CinematicIntro({ onComplete, skipGate = false }) {
 
       {/* Bottom utility controls */}
       {mode === 'playing' && (
-      <div className="fixed bottom-8 left-6 right-6 z-30 flex items-center justify-between gap-4">
+      <div className="fixed bottom-6 sm:bottom-8 left-4 right-4 sm:left-6 sm:right-6 z-30 flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={handleToggleAudio}
