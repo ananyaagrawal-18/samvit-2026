@@ -14,7 +14,6 @@ import {
   ArrowUp,
   ArrowDown,
   Save,
-  RotateCcw,
   CheckCircle2,
   MousePointerClick,
   UserCheck,
@@ -74,7 +73,6 @@ export function AdminDashboard({ onBackToSite }) {
     partnerClicks,
     updateConfig,
     updateTimeline,
-    resetConfig,
     addRegistration,
     updateRegistrationStatus,
     deleteRegistration,
@@ -364,11 +362,6 @@ export function AdminDashboard({ onBackToSite }) {
     showToast(res?.ok === false ? `Error: ${res.error}` : 'Sponsors saved & live on main site!');
   };
 
-  const handleResetAll = async () => {
-    const res = await resetConfig();
-    showToast(res?.ok === false ? `Error: ${res.error}` : 'Site settings reset to defaults!');
-  };
-
   const inputCls =
     'w-full rounded-xl border border-white/12 bg-void/80 px-3.5 py-2.5 text-sm text-ice placeholder:text-ice/30 focus:outline-none focus:border-summit/70 transition-colors';
   const labelCls = 'block font-mono text-[10px] uppercase tracking-[0.18em] text-ice/55 mb-1.5';
@@ -475,14 +468,6 @@ export function AdminDashboard({ onBackToSite }) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-white/12 px-3.5 py-2 text-[11px] font-mono uppercase tracking-[0.12em] text-ice/65 hover:text-white hover:border-white/30 transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Defaults</span>
-            </button>
             <button
               type="button"
               onClick={onBackToSite}

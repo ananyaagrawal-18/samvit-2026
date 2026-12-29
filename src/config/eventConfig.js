@@ -88,14 +88,14 @@ export const eventConfig = {
     stats: [
       {
         id: 'participants',
-        value: 500,
+        value: 200,
         suffix: '+',
         label: 'Participants',
         note: '[Editable Placeholder]',
       },
       {
         id: 'teams',
-        value: 120,
+        value: 60,
         suffix: '+',
         label: 'Teams',
         note: '[Editable Placeholder]',
