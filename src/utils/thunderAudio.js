@@ -1,9 +1,12 @@
 /**
- * Procedural Web Audio API Thunder Synthesizer
- * ---------------------------------------------
- * Zero external audio files needed — never 404s, instant playback,
- * stereo rolling rumble, sharp high-voltage crack, cinema compressor,
- * and non-blocking autoplay unlock (never hangs in Chrome/Safari).
+ * Studio-Clean Procedural Web Audio Thunder Engine
+ * ------------------------------------------------
+ * Fixes every common Web Audio intro glitch:
+ *  - Pre-bakes & normalizes stereo noise buffers ONCE (zero main-thread stall during lightning)
+ *  - Removes DC offset & hard-clipping with gentle tanh saturation + DynamicsCompressor
+ *  - High-passes sub-rumble at 32 Hz so phone/laptop speakers never pop or rattle
+ *  - Guards against overlapping double-triggered thunder strikes
+ *  - Non-blocking autoplay unlock with timeout (never hangs in Chrome/Edge/Safari)
  */
 
 class ThunderAudioEngine {
@@ -11,8 +14,11 @@ class ThunderAudioEngine {
     this.ctx = null;
     this.masterGain = null;
     this.compressor = null;
-    this.activeNodes = new Set();
+    this.whiteBuffer = null;
+    this.brownBuffer = null;
+    this.activeSources = new Set();
     this.muted = false;
+    this.lastStrikeAt = 0;
   }
 
   ensureContext() {
@@ -22,29 +28,79 @@ class ThunderAudioEngine {
 
     if (!this.ctx || this.ctx.state === 'closed') {
       this.ctx = new AudioCtx();
+
+      // Master dynamics compressor prevents ANY clipping/crackling
       this.compressor = this.ctx.createDynamicsCompressor();
-      this.compressor.threshold.value = -12;
-      this.compressor.knee.value = 14;
-      this.compressor.ratio.value = 4;
-      this.compressor.attack.value = 0.004;
-      this.compressor.release.value = 0.22;
+      this.compressor.threshold.value = -14;
+      this.compressor.knee.value = 18;
+      this.compressor.ratio.value = 5;
+      this.compressor.attack.value = 0.005;
+      this.compressor.release.value = 0.25;
 
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = this.muted ? 0 : 0.92;
+      this.masterGain.gain.value = this.muted ? 0 : 0.78;
 
       this.masterGain.connect(this.compressor);
       this.compressor.connect(this.ctx.destination);
+
+      // Pre-bake reusable normalized noise buffers once
+      this.whiteBuffer = this.buildNormalizedWhiteBuffer(this.ctx, 1.5);
+      this.brownBuffer = this.buildNormalizedBrownBuffer(this.ctx, 4.0);
     }
     return this.ctx;
+  }
+
+  buildNormalizedWhiteBuffer(ctx, duration) {
+    const sampleRate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * duration));
+    const buffer = ctx.createBuffer(2, length, sampleRate);
+
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        // Gentle gaussian-like smoothing avoids harsh aliasing crackle
+        data[i] = (Math.random() + Math.random() - 1) * 0.85;
+      }
+    }
+    return buffer;
+  }
+
+  buildNormalizedBrownBuffer(ctx, duration) {
+    const sampleRate = ctx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * duration));
+    const buffer = ctx.createBuffer(2, length, sampleRate);
+
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      let lastOut = 0;
+      let sum = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        // Leaky integrator prevents unbounded DC drift
+        lastOut = (lastOut + 0.025 * white) / 1.028;
+        data[i] = lastOut;
+        sum += lastOut;
+      }
+      // Remove DC offset & peak-normalize with soft tanh saturation
+      const mean = sum / length;
+      let maxAbs = 0.001;
+      for (let i = 0; i < length; i++) {
+        data[i] -= mean;
+        const abs = Math.abs(data[i]);
+        if (abs > maxAbs) maxAbs = abs;
+      }
+      const scale = 0.85 / maxAbs;
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.tanh(data[i] * scale * 1.15);
+      }
+    }
+    return buffer;
   }
 
   isRunning() {
     return Boolean(this.ctx && this.ctx.state === 'running');
   }
 
-  /**
-   * Synchronous gesture-safe resume call (always call directly inside click/tap handlers).
-   */
   resumeSync() {
     const ctx = this.ensureContext();
     if (!ctx) return false;
@@ -54,10 +110,6 @@ class ThunderAudioEngine {
     return ctx.state === 'running';
   }
 
-  /**
-   * Non-blocking unlock check with a strict timeout so browsers that block
-   * autoplay never hang the Promise indefinitely.
-   */
   async unlockAndResume(timeoutMs = 220) {
     const ctx = this.ensureContext();
     if (!ctx) return false;
@@ -79,49 +131,33 @@ class ThunderAudioEngine {
     this.muted = isMuted;
     if (this.masterGain && this.ctx && this.ctx.state !== 'closed') {
       const now = this.ctx.currentTime;
+      const current = this.masterGain.gain.value;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(isMuted ? 0 : 0.92, now, 0.03);
+      this.masterGain.gain.setValueAtTime(current, now);
+      this.masterGain.gain.linearRampToValueAtTime(isMuted ? 0 : 0.78, now + 0.04);
     }
   }
 
-  trackNode(node) {
-    this.activeNodes.add(node);
-    const cleanup = () => {
-      this.activeNodes.delete(node);
+  registerSource(source, gainNode) {
+    this.activeSources.add({ source, gainNode });
+    source.onended = () => {
+      for (const entry of this.activeSources) {
+        if (entry.source === source) {
+          this.activeSources.delete(entry);
+          break;
+        }
+      }
       try {
-        node.disconnect();
+        source.disconnect();
+        gainNode?.disconnect();
       } catch {
         // already disconnected
       }
     };
-    if ('onended' in node) {
-      node.onended = cleanup;
-    }
-  }
-
-  createNoiseBuffer(ctx, duration, type = 'brown') {
-    const sampleRate = ctx.sampleRate;
-    const length = Math.max(1, Math.floor(sampleRate * duration));
-    const buffer = ctx.createBuffer(2, length, sampleRate);
-
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buffer.getChannelData(ch);
-      let lastOut = 0;
-      for (let i = 0; i < length; i++) {
-        const white = Math.random() * 2 - 1;
-        if (type === 'brown') {
-          lastOut = (lastOut + 0.032 * white) / 1.032;
-          data[i] = lastOut * 3.4;
-        } else {
-          data[i] = white;
-        }
-      }
-    }
-    return buffer;
   }
 
   /**
-   * Subtle atmospheric storm build-up hum (0.0s -> 1.0s)
+   * Subtle atmospheric build-up (0.0s -> 0.95s)
    */
   playAtmosphericBuildUp() {
     if (this.muted) return false;
@@ -132,187 +168,189 @@ class ThunderAudioEngine {
 
     const osc = ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(42, now);
-    osc.frequency.exponentialRampToValueAtTime(72, now + 0.95);
+    osc.frequency.setValueAtTime(44, now);
+    osc.frequency.exponentialRampToValueAtTime(76, now + 0.92);
 
     const oscGain = ctx.createGain();
     oscGain.gain.setValueAtTime(0.0001, now);
-    oscGain.gain.exponentialRampToValueAtTime(0.18, now + 0.85);
-    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.15);
+    oscGain.gain.linearRampToValueAtTime(0.14, now + 0.65);
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
 
     osc.connect(oscGain);
     oscGain.connect(this.masterGain);
-
-    this.trackNode(osc);
+    this.registerSource(osc, oscGain);
     osc.start(now);
-    osc.stop(now + 1.2);
+    osc.stop(now + 1.08);
 
-    const hiss = ctx.createBufferSource();
-    hiss.buffer = this.createNoiseBuffer(ctx, 1.1, 'white');
-    const hissFilter = ctx.createBiquadFilter();
-    hissFilter.type = 'bandpass';
-    hissFilter.frequency.setValueAtTime(650, now);
-    hissFilter.frequency.exponentialRampToValueAtTime(2600, now + 0.95);
-    hissFilter.Q.value = 1.6;
-
-    const hissGain = ctx.createGain();
-    hissGain.gain.setValueAtTime(0.0001, now);
-    hissGain.gain.exponentialRampToValueAtTime(0.055, now + 0.9);
-    hissGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.08);
-
-    hiss.connect(hissFilter);
-    hissFilter.connect(hissGain);
-    hissGain.connect(this.masterGain);
-
-    this.trackNode(hiss);
-    hiss.start(now);
-    hiss.stop(now + 1.12);
     return true;
   }
 
   /**
-   * Realistic multi-stage lightning crack + deep thunder boom + rolling rumble
+   * Clean, cinematic, zero-clipping thunder strike (single-voice guarded).
    */
-  playThunderStrike() {
+  playThunderStrike({ force = false } = {}) {
     if (this.muted) return false;
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return false;
 
-    const now = ctx.currentTime;
+    // Prevent overlapping double-triggers within 450ms unless forced
+    const nowMs = performance.now();
+    if (!force && nowMs - this.lastStrikeAt < 450) {
+      return true;
+    }
+    this.lastStrikeAt = nowMs;
 
-    // 1. Sharp electric crack / discharge snap
+    // Cleanly fade out any previous strike so voices never pile up & clip
+    this.stopAll(0.03);
+
+    const now = ctx.currentTime + 0.01;
+
+    // 1. Crisp band-limited electric crack (no harsh aliasing)
     const crack = ctx.createBufferSource();
-    crack.buffer = this.createNoiseBuffer(ctx, 0.4, 'white');
-    const crackFilter = ctx.createBiquadFilter();
-    crackFilter.type = 'highpass';
-    crackFilter.frequency.setValueAtTime(900, now);
-    crackFilter.frequency.exponentialRampToValueAtTime(260, now + 0.28);
+    crack.buffer = this.whiteBuffer;
+    const crackHP = ctx.createBiquadFilter();
+    crackHP.type = 'bandpass';
+    crackHP.frequency.setValueAtTime(1400, now);
+    crackHP.frequency.exponentialRampToValueAtTime(420, now + 0.28);
+    crackHP.Q.value = 0.85;
 
     const crackGain = ctx.createGain();
-    crackGain.gain.setValueAtTime(0.001, now);
-    crackGain.gain.linearRampToValueAtTime(0.85, now + 0.008);
-    crackGain.gain.exponentialRampToValueAtTime(0.1, now + 0.09);
-    crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+    crackGain.gain.setValueAtTime(0.0001, now);
+    crackGain.gain.linearRampToValueAtTime(0.55, now + 0.012);
+    crackGain.gain.exponentialRampToValueAtTime(0.08, now + 0.11);
+    crackGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
 
-    crack.connect(crackFilter);
-    crackFilter.connect(crackGain);
+    crack.connect(crackHP);
+    crackHP.connect(crackGain);
     crackGain.connect(this.masterGain);
-    this.trackNode(crack);
+    this.registerSource(crack, crackGain);
     crack.start(now);
-    crack.stop(now + 0.4);
+    crack.stop(now + 0.38);
 
-    // 2. Deep cinematic sub-bass boom
+    // 2. Smooth deep sub-bass punch (sine = zero harsh harmonics)
     const sub = ctx.createOscillator();
-    sub.type = 'triangle';
-    sub.frequency.setValueAtTime(112, now);
-    sub.frequency.exponentialRampToValueAtTime(36, now + 0.65);
-    sub.frequency.exponentialRampToValueAtTime(24, now + 2.5);
-
-    const subFilter = ctx.createBiquadFilter();
-    subFilter.type = 'lowpass';
-    subFilter.frequency.value = 150;
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(98, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.7);
+    sub.frequency.exponentialRampToValueAtTime(28, now + 2.3);
 
     const subGain = ctx.createGain();
     subGain.gain.setValueAtTime(0.0001, now);
-    subGain.gain.linearRampToValueAtTime(0.75, now + 0.03);
-    subGain.gain.exponentialRampToValueAtTime(0.32, now + 0.65);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.65);
+    subGain.gain.linearRampToValueAtTime(0.58, now + 0.035);
+    subGain.gain.exponentialRampToValueAtTime(0.24, now + 0.72);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.45);
 
-    sub.connect(subFilter);
-    subFilter.connect(subGain);
+    sub.connect(subGain);
     subGain.connect(this.masterGain);
-    this.trackNode(sub);
+    this.registerSource(sub, subGain);
     sub.start(now);
-    sub.stop(now + 2.75);
+    sub.stop(now + 2.5);
 
-    // 3. Rolling thunder body & atmospheric reverberant decay
+    // 3. Stereo rolling atmospheric thunder (high-passed at 32 Hz for clean speakers)
     const rumble = ctx.createBufferSource();
-    rumble.buffer = this.createNoiseBuffer(ctx, 3.6, 'brown');
+    rumble.buffer = this.brownBuffer;
+
+    const rumbleHP = ctx.createBiquadFilter();
+    rumbleHP.type = 'highpass';
+    rumbleHP.frequency.value = 32;
 
     const rumbleLP = ctx.createBiquadFilter();
     rumbleLP.type = 'lowpass';
-    rumbleLP.frequency.setValueAtTime(460, now);
-    rumbleLP.frequency.exponentialRampToValueAtTime(180, now + 0.9);
-    rumbleLP.frequency.linearRampToValueAtTime(240, now + 1.35);
-    rumbleLP.frequency.exponentialRampToValueAtTime(90, now + 3.4);
+    rumbleLP.frequency.setValueAtTime(420, now);
+    rumbleLP.frequency.exponentialRampToValueAtTime(170, now + 0.95);
+    rumbleLP.frequency.linearRampToValueAtTime(230, now + 1.4);
+    rumbleLP.frequency.exponentialRampToValueAtTime(95, now + 3.4);
 
     const rumbleGain = ctx.createGain();
     rumbleGain.gain.setValueAtTime(0.0001, now);
-    rumbleGain.gain.linearRampToValueAtTime(1.0, now + 0.04);
-    rumbleGain.gain.exponentialRampToValueAtTime(0.48, now + 0.55);
-    rumbleGain.gain.linearRampToValueAtTime(0.62, now + 1.15);
-    rumbleGain.gain.exponentialRampToValueAtTime(0.2, now + 2.1);
-    rumbleGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.55);
+    rumbleGain.gain.linearRampToValueAtTime(0.72, now + 0.055);
+    rumbleGain.gain.exponentialRampToValueAtTime(0.36, now + 0.65);
+    rumbleGain.gain.linearRampToValueAtTime(0.46, now + 1.2);
+    rumbleGain.gain.exponentialRampToValueAtTime(0.14, now + 2.2);
+    rumbleGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
 
-    rumble.connect(rumbleLP);
+    rumble.connect(rumbleHP);
+    rumbleHP.connect(rumbleLP);
     rumbleLP.connect(rumbleGain);
     rumbleGain.connect(this.masterGain);
-    this.trackNode(rumble);
+    this.registerSource(rumble, rumbleGain);
     rumble.start(now);
-    rumble.stop(now + 3.6);
+    rumble.stop(now + 3.65);
 
-    // 4. Secondary distant crack flicker
+    // 4. Subtle delayed distant snap
     const flicker = ctx.createBufferSource();
-    flicker.buffer = this.createNoiseBuffer(ctx, 0.2, 'white');
+    flicker.buffer = this.whiteBuffer;
     const flickerFilter = ctx.createBiquadFilter();
     flickerFilter.type = 'bandpass';
-    flickerFilter.frequency.value = 1750;
-    flickerFilter.Q.value = 1.2;
+    flickerFilter.frequency.value = 1150;
+    flickerFilter.Q.value = 1.1;
 
     const flickerGain = ctx.createGain();
-    flickerGain.gain.setValueAtTime(0.0001, now + 0.16);
-    flickerGain.gain.linearRampToValueAtTime(0.32, now + 0.18);
-    flickerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+    flickerGain.gain.setValueAtTime(0.0001, now + 0.19);
+    flickerGain.gain.linearRampToValueAtTime(0.22, now + 0.215);
+    flickerGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.37);
 
     flicker.connect(flickerFilter);
     flickerFilter.connect(flickerGain);
     flickerGain.connect(this.masterGain);
-    this.trackNode(flicker);
-    flicker.start(now + 0.16);
-    flicker.stop(now + 0.36);
+    this.registerSource(flicker, flickerGain);
+    flicker.start(now + 0.18, 0.4, 0.22);
 
     return true;
   }
 
   /**
-   * Subtle crystalline shimmer when the SAMVIT wordmark locks in
+   * Soft crystalline shimmer when the SAMVIT wordmark locks in
    */
   playLogoRevealChime() {
     if (this.muted) return false;
     const ctx = this.ensureContext();
     if (!ctx || ctx.state !== 'running') return false;
 
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + 0.01;
     const freqs = [220, 329.63, 440, 659.25];
     freqs.forEach((f, idx) => {
       const osc = ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, now + idx * 0.045);
+      const t0 = now + idx * 0.05;
+      osc.frequency.setValueAtTime(f, t0);
 
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now + idx * 0.045);
-      g.gain.exponentialRampToValueAtTime(0.04 / (idx * 0.4 + 1), now + idx * 0.045 + 0.12);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.045 + 1.45);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.026 / (idx * 0.35 + 1), t0 + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35);
 
       osc.connect(g);
       g.connect(this.masterGain);
-      this.trackNode(osc);
-      osc.start(now + idx * 0.045);
-      osc.stop(now + idx * 0.045 + 1.5);
+      this.registerSource(osc, g);
+      osc.start(t0);
+      osc.stop(t0 + 1.4);
     });
     return true;
   }
 
-  stopAll() {
-    this.activeNodes.forEach((node) => {
+  stopAll(fadeSec = 0) {
+    const ctx = this.ctx;
+    this.activeSources.forEach(({ source, gainNode }) => {
       try {
-        node.stop();
-        node.disconnect();
+        if (fadeSec > 0 && ctx && ctx.state === 'running' && gainNode) {
+          const now = ctx.currentTime;
+          gainNode.gain.cancelScheduledValues(now);
+          gainNode.gain.setValueAtTime(Math.max(0.0001, gainNode.gain.value), now);
+          gainNode.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+          source.stop(now + fadeSec + 0.01);
+        } else {
+          source.stop();
+          source.disconnect();
+          gainNode?.disconnect();
+        }
       } catch {
         // already stopped
       }
     });
-    this.activeNodes.clear();
+    if (fadeSec === 0) {
+      this.activeSources.clear();
+    }
   }
 }
 

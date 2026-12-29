@@ -115,6 +115,7 @@ export function CinematicIntro({ onComplete }) {
   const safetyTimerRef = useRef(null);
   const startTimeRef = useRef(0);
   const audioTriggeredRef = useRef({ buildUp: false, strike: false, chime: false });
+  const unlockInProgressRef = useRef(false);
   const finishedRef = useRef(false);
   const mutedRef = useRef(false);
   const onCompleteRef = useRef(onComplete);
@@ -125,7 +126,6 @@ export function CinematicIntro({ onComplete }) {
 
   const [phase, setPhase] = useState('buildup'); // buildup | strike | reveal | exit
   const [muted, setMuted] = useState(false);
-  const [audioNeedsGesture, setAudioNeedsGesture] = useState(false);
 
   const finishIntro = useCallback(() => {
     if (finishedRef.current) return;
@@ -135,28 +135,35 @@ export function CinematicIntro({ onComplete }) {
     onCompleteRef.current?.();
   }, []);
 
-  const activateAudioNow = useCallback(async () => {
-    thunderAudio.setMuted(false);
-    mutedRef.current = false;
-    setMuted(false);
-    thunderAudio.resumeSync();
-    const ok = await thunderAudio.unlockAndResume(280);
-    if (ok) {
-      setAudioNeedsGesture(false);
-      // Always give unmistakable audible feedback on unlock!
-      const elapsed = performance.now() - startTimeRef.current;
-      if (elapsed < 950) {
-        if (!audioTriggeredRef.current.buildUp) {
-          audioTriggeredRef.current.buildUp = true;
-          thunderAudio.playAtmosphericBuildUp();
+  const activateAudioNow = useCallback(async ({ replayStrike = false } = {}) => {
+    if (unlockInProgressRef.current) return false;
+    unlockInProgressRef.current = true;
+    try {
+      thunderAudio.setMuted(false);
+      mutedRef.current = false;
+      setMuted(false);
+      thunderAudio.resumeSync();
+      const ok = await thunderAudio.unlockAndResume(280);
+      if (ok && !finishedRef.current) {
+        const elapsed = performance.now() - startTimeRef.current;
+        if (replayStrike) {
+          audioTriggeredRef.current.strike = true;
+          thunderAudio.playThunderStrike({ force: true });
+        } else if (elapsed < 950) {
+          if (!audioTriggeredRef.current.buildUp) {
+            audioTriggeredRef.current.buildUp = true;
+            thunderAudio.playAtmosphericBuildUp();
+          }
+        } else if (!audioTriggeredRef.current.strikePlayed) {
+          audioTriggeredRef.current.strike = true;
+          audioTriggeredRef.current.strikePlayed = true;
+          thunderAudio.playThunderStrike();
         }
-      } else {
-        audioTriggeredRef.current.strike = true;
-        thunderAudio.playThunderStrike();
       }
-      return true;
+      return ok;
+    } finally {
+      unlockInProgressRef.current = false;
     }
-    return false;
   }, []);
 
   const handleToggleAudio = useCallback(
@@ -167,7 +174,7 @@ export function CinematicIntro({ onComplete }) {
       setMuted(nextMuted);
       thunderAudio.setMuted(nextMuted);
       if (!nextMuted) {
-        await activateAudioNow();
+        await activateAudioNow({ replayStrike: true });
       }
     },
     [activateAudioNow]
@@ -176,33 +183,33 @@ export function CinematicIntro({ onComplete }) {
   const handleSkip = useCallback(
     (e) => {
       e.stopPropagation();
-      thunderAudio.stopAll();
+      thunderAudio.stopAll(0.05);
       finishIntro();
     },
     [finishIntro]
   );
 
-  // Tap/click/key anywhere during intro to unlock audio cleanly if browser muted autoplay
+  // Silently unlock audio on first click/tap anywhere if browser restricted autoplay
   const handleAnyGestureUnlock = useCallback(() => {
-    if (!mutedRef.current && audioNeedsGesture) {
-      activateAudioNow();
+    if (!mutedRef.current && !thunderAudio.isRunning()) {
+      activateAudioNow({ replayStrike: false });
     }
-  }, [audioNeedsGesture, activateAudioNow]);
+  }, [activateAudioNow]);
 
   useEffect(() => {
     // Reset cleanly on every mount / replay (StrictMode safe!)
     finishedRef.current = false;
-    audioTriggeredRef.current = { buildUp: false, strike: false, chime: false };
+    unlockInProgressRef.current = false;
+    audioTriggeredRef.current = { buildUp: false, strike: false, strikePlayed: false, chime: false };
+    startTimeRef.current = performance.now();
     let cancelled = false;
 
-    // Non-blocking autoplay check — never hangs even when Chrome blocks audio
+    // Pre-create context + cached noise buffers immediately so t=0.95s has ZERO lag
+    thunderAudio.ensureContext();
     thunderAudio.setMuted(false);
     thunderAudio.unlockAndResume(200).then((running) => {
       if (cancelled || finishedRef.current) return;
-      if (!running) {
-        setAudioNeedsGesture(true);
-      } else {
-        setAudioNeedsGesture(false);
+      if (running) {
         const elapsed = performance.now() - startTimeRef.current;
         if (elapsed < 950 && !audioTriggeredRef.current.buildUp) {
           audioTriggeredRef.current.buildUp = true;
@@ -214,7 +221,7 @@ export function CinematicIntro({ onComplete }) {
     // Global keydown listener to unlock audio on first key press
     const onFirstKey = () => {
       if (!mutedRef.current && !thunderAudio.isRunning()) {
-        activateAudioNow();
+        activateAudioNow({ replayStrike: false });
       }
     };
     window.addEventListener('keydown', onFirstKey, { once: true });
@@ -376,8 +383,8 @@ export function CinematicIntro({ onComplete }) {
         if (!audioTriggeredRef.current.strike) {
           audioTriggeredRef.current.strike = true;
           const played = thunderAudio.playThunderStrike();
-          if (!played && !mutedRef.current) {
-            setAudioNeedsGesture(true);
+          if (played) {
+            audioTriggeredRef.current.strikePlayed = true;
           }
         }
         if (!burstSpawned) {
