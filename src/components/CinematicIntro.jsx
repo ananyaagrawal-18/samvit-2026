@@ -3,20 +3,20 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Volume2, VolumeX, FastForward, Zap } from 'lucide-react';
 import { thunderAudio } from '../utils/thunderAudio';
 
-const INTRO_DURATION = 5000; // 5 seconds total
+const INTRO_DURATION = 4900; // ~4.9 seconds total
 
 /**
  * Generates a realistic jagged lightning polyline via recursive midpoint displacement.
  */
 function buildBoltPoints(x1, y1, x2, y2, displacement, depth = 0) {
-  if (depth >= 6 || displacement < 2.2) {
+  if (depth >= 5 || displacement < 3) {
     return [
       { x: x1, y: y1 },
       { x: x2, y: y2 },
     ];
   }
   const midX = (x1 + x2) * 0.5 + (Math.random() - 0.5) * displacement;
-  const midY = (y1 + y2) * 0.5 + (Math.random() - 0.5) * (displacement * 0.45);
+  const midY = (y1 + y2) * 0.5 + (Math.random() - 0.5) * (displacement * 0.42);
   const left = buildBoltPoints(x1, y1, midX, midY, displacement * 0.54, depth + 1);
   const right = buildBoltPoints(midX, midY, x2, y2, displacement * 0.54, depth + 1);
   return left.slice(0, -1).concat(right);
@@ -34,41 +34,31 @@ function createLightningStrike(w, h, startXRatio = 0.54, endXRatio = 0.46) {
   const mainBolt = buildBoltPoints(startX, startY, endX, endY, Math.min(w, h) * 0.22);
   const branches = [];
 
-  for (let i = 3; i < mainBolt.length - 5; i += 4) {
-    if (Math.random() < 0.62) {
+  for (let i = 3; i < mainBolt.length - 4; i += 4) {
+    if (Math.random() < 0.6) {
       const origin = mainBolt[i];
       const side = Math.random() < 0.5 ? -1 : 1;
-      const lenX = side * (w * (0.06 + Math.random() * 0.14));
-      const lenY = h * (0.12 + Math.random() * 0.22);
+      const lenX = side * (w * (0.06 + Math.random() * 0.13));
+      const lenY = h * (0.12 + Math.random() * 0.2);
       const branch = buildBoltPoints(
         origin.x,
         origin.y,
         origin.x + lenX,
         Math.min(h + 20, origin.y + lenY),
-        Math.min(w, h) * 0.085,
+        Math.min(w, h) * 0.08,
         2
       );
-      branches.push({ points: branch, widthScale: 0.42 + Math.random() * 0.28 });
-
-      // Occasional sub-fork for organic realism
-      if (Math.random() < 0.45 && branch.length > 5) {
-        const subOrigin = branch[Math.floor(branch.length * 0.55)];
-        const subBranch = buildBoltPoints(
-          subOrigin.x,
-          subOrigin.y,
-          subOrigin.x + side * (w * (0.03 + Math.random() * 0.07)),
-          subOrigin.y + h * (0.06 + Math.random() * 0.1),
-          Math.min(w, h) * 0.04,
-          3
-        );
-        branches.push({ points: subBranch, widthScale: 0.26 });
-      }
+      branches.push({ points: branch, widthScale: 0.45 + Math.random() * 0.25 });
     }
   }
 
   return { mainBolt, branches };
 }
 
+/**
+ * GPU-friendly multi-layer additive bloom bolt renderer.
+ * Avoids expensive software canvas shadowBlur so reloads stay locked at 60–120fps on every device.
+ */
 function drawBoltPolyline(ctx, points, alpha, coreWidth, outerColor) {
   if (points.length < 2 || alpha <= 0.01) return;
 
@@ -83,32 +73,34 @@ function drawBoltPolyline(ctx, points, alpha, coreWidth, outerColor) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighter';
 
-  // Wide atmospheric emerald-cyan bloom
+  // Wide soft outer aura
   trace();
   ctx.strokeStyle = outerColor;
-  ctx.globalAlpha = alpha * 0.28;
-  ctx.lineWidth = coreWidth * 9.5;
-  ctx.shadowColor = '#00E5A3';
-  ctx.shadowBlur = 45;
+  ctx.globalAlpha = alpha * 0.16;
+  ctx.lineWidth = coreWidth * 11;
   ctx.stroke();
 
-  // Mid luminous emerald-cyan glow
+  // Mid emerald-cyan corona
   trace();
   ctx.strokeStyle = '#00E5A3';
-  ctx.globalAlpha = alpha * 0.72;
-  ctx.lineWidth = coreWidth * 3.4;
-  ctx.shadowColor = '#00E5FF';
-  ctx.shadowBlur = 24;
+  ctx.globalAlpha = alpha * 0.34;
+  ctx.lineWidth = coreWidth * 5.2;
+  ctx.stroke();
+
+  // Tight crisp electric cyan edge
+  trace();
+  ctx.strokeStyle = '#00E5FF';
+  ctx.globalAlpha = alpha * 0.78;
+  ctx.lineWidth = coreWidth * 2.2;
   ctx.stroke();
 
   // White-hot ionized core
   trace();
-  ctx.strokeStyle = '#F5FAFF';
-  ctx.globalAlpha = Math.min(1, alpha * 1.15);
+  ctx.strokeStyle = '#F8FAFF';
+  ctx.globalAlpha = Math.min(1, alpha);
   ctx.lineWidth = coreWidth;
-  ctx.shadowColor = '#FFFFFF';
-  ctx.shadowBlur = 10;
   ctx.stroke();
 
   ctx.restore();
@@ -120,10 +112,16 @@ export function CinematicIntro({ onComplete }) {
   const flashRef = useRef(null);
   const progressBarRef = useRef(null);
   const rafRef = useRef(null);
+  const safetyTimerRef = useRef(null);
   const startTimeRef = useRef(0);
   const audioTriggeredRef = useRef({ buildUp: false, strike: false, chime: false });
   const finishedRef = useRef(false);
   const mutedRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   const [phase, setPhase] = useState('buildup'); // buildup | strike | reveal | exit
   const [muted, setMuted] = useState(false);
@@ -133,115 +131,161 @@ export function CinematicIntro({ onComplete }) {
     if (finishedRef.current) return;
     finishedRef.current = true;
     cancelAnimationFrame(rafRef.current);
-    onComplete();
-  }, [onComplete]);
+    clearTimeout(safetyTimerRef.current);
+    onCompleteRef.current?.();
+  }, []);
 
-  const handleToggleAudio = useCallback(async () => {
-    if (audioNeedsGesture) {
-      thunderAudio.setMuted(false);
-      mutedRef.current = false;
-      setMuted(false);
-      const ok = await thunderAudio.unlockAndResume();
-      if (ok) {
-        setAudioNeedsGesture(false);
-        const elapsed = performance.now() - startTimeRef.current;
-        if (elapsed < 1000) {
+  const activateAudioNow = useCallback(async () => {
+    thunderAudio.setMuted(false);
+    mutedRef.current = false;
+    setMuted(false);
+    thunderAudio.resumeSync();
+    const ok = await thunderAudio.unlockAndResume(280);
+    if (ok) {
+      setAudioNeedsGesture(false);
+      // Always give unmistakable audible feedback on unlock!
+      const elapsed = performance.now() - startTimeRef.current;
+      if (elapsed < 950) {
+        if (!audioTriggeredRef.current.buildUp) {
+          audioTriggeredRef.current.buildUp = true;
           thunderAudio.playAtmosphericBuildUp();
-        } else if (elapsed < 3400) {
-          // Play crisp thunder roll immediately on user enable so they hear it!
-          thunderAudio.playThunderStrike();
-        } else {
-          thunderAudio.playLogoRevealChime();
         }
+      } else {
+        audioTriggeredRef.current.strike = true;
+        thunderAudio.playThunderStrike();
       }
-      return;
+      return true;
     }
+    return false;
+  }, []);
 
-    const nextMuted = !mutedRef.current;
-    mutedRef.current = nextMuted;
-    setMuted(nextMuted);
-    thunderAudio.setMuted(nextMuted);
-    if (!nextMuted) {
-      await thunderAudio.unlockAndResume();
+  const handleToggleAudio = useCallback(
+    async (e) => {
+      e.stopPropagation();
+      if (audioNeedsGesture) {
+        await activateAudioNow();
+        return;
+      }
+
+      const nextMuted = !mutedRef.current;
+      mutedRef.current = nextMuted;
+      setMuted(nextMuted);
+      thunderAudio.setMuted(nextMuted);
+      if (!nextMuted) {
+        await activateAudioNow();
+      }
+    },
+    [audioNeedsGesture, activateAudioNow]
+  );
+
+  const handleSkip = useCallback(
+    (e) => {
+      e.stopPropagation();
+      thunderAudio.stopAll();
+      finishIntro();
+    },
+    [finishIntro]
+  );
+
+  // Tap/click/key anywhere during intro to unlock audio cleanly if browser muted autoplay
+  const handleAnyGestureUnlock = useCallback(() => {
+    if (!mutedRef.current && audioNeedsGesture) {
+      activateAudioNow();
     }
-  }, [audioNeedsGesture]);
-
-  const handleSkip = useCallback(() => {
-    thunderAudio.stopAll();
-    finishIntro();
-  }, [finishIntro]);
+  }, [audioNeedsGesture, activateAudioNow]);
 
   useEffect(() => {
-    // Attempt immediate autoplay unlock (gracefully falls back if browser blocks it)
+    // Reset cleanly on every mount / replay (StrictMode safe!)
+    finishedRef.current = false;
+    audioTriggeredRef.current = { buildUp: false, strike: false, chime: false };
+    let cancelled = false;
+
+    // Non-blocking autoplay check — never hangs even when Chrome blocks audio
     thunderAudio.setMuted(false);
-    thunderAudio.unlockAndResume().then((running) => {
+    thunderAudio.unlockAndResume(200).then((running) => {
+      if (cancelled || finishedRef.current) return;
       if (!running) {
         setAudioNeedsGesture(true);
       } else {
-        thunderAudio.playAtmosphericBuildUp();
-        audioTriggeredRef.current.buildUp = true;
+        setAudioNeedsGesture(false);
+        const elapsed = performance.now() - startTimeRef.current;
+        if (elapsed < 950 && !audioTriggeredRef.current.buildUp) {
+          audioTriggeredRef.current.buildUp = true;
+          thunderAudio.playAtmosphericBuildUp();
+        }
       }
     });
 
+    // Global keydown listener to unlock audio on first key press
+    const onFirstKey = () => {
+      if (!mutedRef.current && !thunderAudio.isRunning()) {
+        activateAudioNow();
+      }
+    };
+    window.addEventListener('keydown', onFirstKey, { once: true });
+
     const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-    const ctx = canvas.getContext('2d');
+    if (!canvas) {
+      safetyTimerRef.current = setTimeout(finishIntro, INTRO_DURATION);
+      return () => {
+        cancelled = true;
+        clearTimeout(safetyTimerRef.current);
+        window.removeEventListener('keydown', onFirstKey);
+      };
+    }
 
-    let w = (canvas.width = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2));
-    let h = (canvas.height = window.innerHeight * Math.min(window.devicePixelRatio || 1, 2));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.style.width = `${window.innerWidth}px`;
-    canvas.style.height = `${window.innerHeight}px`;
+    const ctx = canvas.getContext('2d', { alpha: true });
 
-    const handleResize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      w = canvas.width = window.innerWidth * ratio;
-      h = canvas.height = window.innerHeight * ratio;
-      canvas.style.width = `${window.innerWidth}px`;
-      canvas.style.height = `${window.innerHeight}px`;
+    const setCanvasSize = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(vw * ratio));
+      canvas.height = Math.max(1, Math.floor(vh * ratio));
+      canvas.style.width = `${vw}px`;
+      canvas.style.height = `${vh}px`;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     };
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    window.addEventListener('resize', handleResize);
+    setCanvasSize();
+    window.addEventListener('resize', setCanvasSize);
 
     const viewW = () => window.innerWidth;
     const viewH = () => window.innerHeight;
 
-    // Pre-generate dramatic primary & secondary lightning strikes
-    let primaryStrike = createLightningStrike(viewW(), viewH(), 0.57, 0.44);
-    let secondaryStrike = createLightningStrike(viewW(), viewH(), 0.41, 0.56);
-    let arcStrike = createLightningStrike(viewW(), viewH(), 0.66, 0.34);
+    const primaryStrike = createLightningStrike(viewW(), viewH(), 0.57, 0.44);
+    const secondaryStrike = createLightningStrike(viewW(), viewH(), 0.41, 0.56);
+    const arcStrike = createLightningStrike(viewW(), viewH(), 0.66, 0.34);
 
-    // Ionized particles & sparks
-    const particles = Array.from({ length: 95 }, () => {
+    // Lightweight ionized particles & sparks
+    const particles = Array.from({ length: 70 }, () => {
       const angle = Math.random() * Math.PI * 2;
-      const dist = 60 + Math.random() * Math.max(viewW(), viewH()) * 0.45;
+      const dist = 60 + Math.random() * Math.max(viewW(), viewH()) * 0.42;
       return {
         x: viewW() * 0.5 + Math.cos(angle) * dist,
         y: viewH() * 0.5 + Math.sin(angle) * dist,
         vx: (Math.random() - 0.5) * 0.6,
         vy: (Math.random() - 0.5) * 0.6,
-        size: 0.9 + Math.random() * 2.1,
-        alpha: 0.2 + Math.random() * 0.65,
-        color: Math.random() < 0.65 ? '#00E5FF' : Math.random() < 0.85 ? '#F5F7FF' : '#8B5CF6',
+        size: 1 + Math.random() * 2,
+        alpha: 0.25 + Math.random() * 0.65,
+        color: Math.random() < 0.6 ? '#00E5A3' : Math.random() < 0.85 ? '#00E5FF' : '#F5F7FF',
         spark: false,
       };
     });
 
-    const spawnBurstSparks = (count = 75) => {
+    const spawnBurstSparks = (count = 60) => {
       const cx = viewW() * 0.5;
       const cy = viewH() * 0.5;
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
-        const speed = 2.2 + Math.random() * 9.5;
+        const speed = 2.4 + Math.random() * 9.5;
         particles.push({
           x: cx + (Math.random() - 0.5) * 140,
           y: cy + (Math.random() - 0.5) * 60,
           vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.6,
-          size: 1.1 + Math.random() * 2.6,
+          vy: Math.sin(angle) * speed - 0.5,
+          size: 1.2 + Math.random() * 2.4,
           alpha: 0.95,
-          color: Math.random() < 0.5 ? '#FFFFFF' : Math.random() < 0.82 ? '#00E5FF' : '#8B5CF6',
+          color: Math.random() < 0.5 ? '#FFFFFF' : Math.random() < 0.8 ? '#00E5A3' : '#00E5FF',
           spark: true,
         });
       }
@@ -254,9 +298,13 @@ export function CinematicIntro({ onComplete }) {
 
     startTimeRef.current = performance.now();
 
+    // Guaranteed failsafe timer so intro NEVER gets stuck even if a tab is backgrounded or throttled
+    safetyTimerRef.current = setTimeout(finishIntro, INTRO_DURATION + 450);
+
     const animate = (now) => {
-      if (finishedRef.current) return;
-      const elapsed = now - startTimeRef.current;
+      if (cancelled || finishedRef.current) return;
+
+      const elapsed = Math.max(0, now - startTimeRef.current);
       const t = Math.min(1, elapsed / INTRO_DURATION);
       const cw = viewW();
       const ch = viewH();
@@ -265,64 +313,71 @@ export function CinematicIntro({ onComplete }) {
         progressBarRef.current.style.width = `${t * 100}%`;
       }
 
-      // Update phase state cleanly
       let nextPhase = 'buildup';
-      if (elapsed >= 4000) nextPhase = 'exit';
+      if (elapsed >= 3950) nextPhase = 'exit';
       else if (elapsed >= 1950) nextPhase = 'reveal';
-      else if (elapsed >= 1000) nextPhase = 'strike';
+      else if (elapsed >= 950) nextPhase = 'strike';
 
       if (nextPhase !== lastPhase) {
         lastPhase = nextPhase;
         setPhase(nextPhase);
       }
 
-      // Clear canvas with slight atmospheric persistence
       ctx.clearRect(0, 0, cw, ch);
 
-      // === 0.0 -> 1.0s: Atmospheric build-up ===
-      if (elapsed < 1000) {
-        const charge = elapsed / 1000;
-        const rad = ctx.createRadialGradient(cw * 0.5, ch * 0.48, 0, cw * 0.5, ch * 0.48, cw * (0.18 + charge * 0.34));
-        rad.addColorStop(0, `rgba(0, 229, 255, ${charge * 0.085})`);
-        rad.addColorStop(0.5, `rgba(23, 107, 255, ${charge * 0.055})`);
-        rad.addColorStop(1, 'rgba(5, 7, 11, 0)');
+      // === 0.0 -> 0.95s: Atmospheric build-up ===
+      if (elapsed < 950) {
+        const charge = elapsed / 950;
+        const rad = ctx.createRadialGradient(
+          cw * 0.5,
+          ch * 0.48,
+          0,
+          cw * 0.5,
+          ch * 0.48,
+          cw * (0.18 + charge * 0.34)
+        );
+        rad.addColorStop(0, `rgba(0, 229, 163, ${charge * 0.1})`);
+        rad.addColorStop(0.5, `rgba(0, 229, 255, ${charge * 0.055})`);
+        rad.addColorStop(1, 'rgba(4, 7, 9, 0)');
         ctx.fillStyle = rad;
         ctx.fillRect(0, 0, cw, ch);
 
-        // Subtle charging horizon hairline
-        ctx.save();
-        const lineW = cw * (0.04 + Math.pow(charge, 1.8) * 0.52);
-        const lg = ctx.createLinearGradient(cw * 0.5 - lineW * 0.5, 0, cw * 0.5 + lineW * 0.5, 0);
-        lg.addColorStop(0, 'rgba(0, 229, 255, 0)');
-        lg.addColorStop(0.5, `rgba(0, 229, 255, ${0.18 + charge * 0.55})`);
-        lg.addColorStop(1, 'rgba(139, 92, 246, 0)');
+        // Charging horizon beam
+        const lineW = cw * (0.04 + Math.pow(charge, 1.8) * 0.5);
+        const lg = ctx.createLinearGradient(
+          cw * 0.5 - lineW * 0.5,
+          0,
+          cw * 0.5 + lineW * 0.5,
+          0
+        );
+        lg.addColorStop(0, 'rgba(0, 229, 163, 0)');
+        lg.addColorStop(0.5, `rgba(0, 229, 163, ${0.24 + charge * 0.65})`);
+        lg.addColorStop(1, 'rgba(0, 229, 255, 0)');
         ctx.strokeStyle = lg;
-        ctx.lineWidth = 1.2 + charge * 1.1;
-        ctx.shadowColor = '#00E5FF';
-        ctx.shadowBlur = 16;
+        ctx.lineWidth = 1.4 + charge * 1.2;
         ctx.beginPath();
         ctx.moveTo(cw * 0.5 - lineW * 0.5, ch * 0.5);
         ctx.lineTo(cw * 0.5 + lineW * 0.5, ch * 0.5);
         ctx.stroke();
-        ctx.restore();
 
-        // Draw converging atmospheric dust
-        particles.forEach((p) => {
+        // Converging particles
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
           const dx = cw * 0.5 - p.x;
           const dy = ch * 0.5 - p.y;
-          p.x += dx * 0.008 * charge + p.vx;
-          p.y += dy * 0.008 * charge + p.vy;
+          p.x += dx * 0.01 * charge + p.vx;
+          p.y += dy * 0.01 * charge + p.vy;
           ctx.beginPath();
           ctx.fillStyle = p.color;
           ctx.globalAlpha = p.alpha * (0.25 + charge * 0.75);
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
-        });
+        }
         ctx.globalAlpha = 1;
       }
 
-      // === 1.0 -> 2.0s: Dramatic lightning strike + thunder ===
-      if (elapsed >= 1000 && elapsed < 2150) {
+      // === 0.95 -> 2.1s: Dramatic lightning strike + thunder ===
+      if (elapsed >= 950 && elapsed < 2100) {
         if (!audioTriggeredRef.current.strike) {
           audioTriggeredRef.current.strike = true;
           const played = thunderAudio.playThunderStrike();
@@ -332,35 +387,32 @@ export function CinematicIntro({ onComplete }) {
         }
         if (!burstSpawned) {
           burstSpawned = true;
-          spawnBurstSparks(85);
+          spawnBurstSparks(65);
         }
 
-        const local = elapsed - 1000;
-
-        // Multi-pulse realistic lightning flash envelope
+        const local = elapsed - 950;
         let boltAlpha = 0;
         let flash = 0;
         let shake = 0;
 
         if (local < 90) {
           boltAlpha = 1;
-          flash = 0.85 * (1 - local / 130);
-          shake = 12 * (1 - local / 120);
+          flash = 0.82 * (1 - local / 130);
+          shake = 10 * (1 - local / 120);
         } else if (local < 180) {
           boltAlpha = 0.35;
           flash = 0.14;
-          shake = 5;
+          shake = 4;
         } else if (local < 310) {
-          // Intense second re-strike!
           boltAlpha = 0.96;
-          flash = 0.62 * (1 - (local - 180) / 170);
-          shake = 9 * (1 - (local - 180) / 180);
+          flash = 0.58 * (1 - (local - 180) / 170);
+          shake = 8 * (1 - (local - 180) / 180);
         } else if (local < 560) {
-          boltAlpha = Math.max(0, 0.72 * (1 - (local - 310) / 260));
-          flash = Math.max(0, 0.25 * (1 - (local - 310) / 250));
-          shake = Math.max(0, 4 * (1 - (local - 310) / 240));
+          boltAlpha = Math.max(0, 0.7 * (1 - (local - 310) / 260));
+          flash = Math.max(0, 0.22 * (1 - (local - 310) / 250));
+          shake = Math.max(0, 3 * (1 - (local - 310) / 240));
         } else {
-          boltAlpha = Math.max(0, 0.28 * (1 - (local - 560) / 560));
+          boltAlpha = Math.max(0, 0.24 * (1 - (local - 560) / 560));
           flash = 0;
           shake = 0;
         }
@@ -370,7 +422,7 @@ export function CinematicIntro({ onComplete }) {
         }
         if (shakeRef.current) {
           if (shake > 0.4) {
-            const sx = (Math.random() - 0.5) * shake * 1.4;
+            const sx = (Math.random() - 0.5) * shake * 1.3;
             const sy = (Math.random() - 0.5) * shake;
             shakeRef.current.style.transform = `translate3d(${sx}px, ${sy}px, 0)`;
           } else {
@@ -378,8 +430,14 @@ export function CinematicIntro({ onComplete }) {
           }
         }
 
-        // Electric nebula illumination behind bolt
-        const glow = ctx.createRadialGradient(cw * 0.5, ch * 0.46, 0, cw * 0.5, ch * 0.46, Math.max(cw, ch) * 0.62);
+        const glow = ctx.createRadialGradient(
+          cw * 0.5,
+          ch * 0.46,
+          0,
+          cw * 0.5,
+          ch * 0.46,
+          Math.max(cw, ch) * 0.6
+        );
         glow.addColorStop(0, `rgba(0, 229, 163, ${boltAlpha * 0.34})`);
         glow.addColorStop(0.35, `rgba(0, 229, 255, ${boltAlpha * 0.2})`);
         glow.addColorStop(0.68, `rgba(0, 140, 120, ${boltAlpha * 0.14})`);
@@ -387,100 +445,98 @@ export function CinematicIntro({ onComplete }) {
         ctx.fillStyle = glow;
         ctx.fillRect(0, 0, cw, ch);
 
-        // Render primary strike
-        drawBoltPolyline(ctx, primaryStrike.mainBolt, boltAlpha, 3.6, '#00E5A3');
+        drawBoltPolyline(ctx, primaryStrike.mainBolt, boltAlpha, 3.4, '#00E5A3');
         primaryStrike.branches.forEach((b) =>
-          drawBoltPolyline(ctx, b.points, boltAlpha * 0.85, 2.2 * b.widthScale, '#00E5FF')
+          drawBoltPolyline(ctx, b.points, boltAlpha * 0.85, 2.0 * b.widthScale, '#00E5FF')
         );
 
-        // Render crisp secondary cross-bolt during re-strike
         if (local > 170 && local < 420) {
-          const secAlpha = boltAlpha * 0.72;
-          drawBoltPolyline(ctx, secondaryStrike.mainBolt, secAlpha, 2.4, '#00E5FF');
+          const secAlpha = boltAlpha * 0.7;
+          drawBoltPolyline(ctx, secondaryStrike.mainBolt, secAlpha, 2.3, '#00E5FF');
           secondaryStrike.branches.forEach((b) =>
-            drawBoltPolyline(ctx, b.points, secAlpha * 0.7, 1.5 * b.widthScale, '#00E5A3')
+            drawBoltPolyline(ctx, b.points, secAlpha * 0.68, 1.4 * b.widthScale, '#00E5A3')
           );
         }
 
-        // Quick horizontal arc flash
         if (local > 200 && local < 340) {
-          drawBoltPolyline(ctx, arcStrike.mainBolt, boltAlpha * 0.42, 1.5, '#00E5FF');
+          drawBoltPolyline(ctx, arcStrike.mainBolt, boltAlpha * 0.4, 1.4, '#00E5FF');
         }
       } else {
         if (flashRef.current) flashRef.current.style.opacity = '0';
         if (shakeRef.current) shakeRef.current.style.transform = 'translate3d(0, 0, 0)';
       }
 
-      // === 2.0 -> 5.0s: Ambient logo arcs + radiating spark embers ===
+      // === 1.95 -> 4.9s: Ambient logo arcs + radiating spark embers ===
       if (elapsed >= 1950) {
         if (!audioTriggeredRef.current.chime) {
           audioTriggeredRef.current.chime = true;
           thunderAudio.playLogoRevealChime();
         }
 
-        const revealFade = elapsed >= 4000 ? Math.max(0, 1 - (elapsed - 4000) / 1000) : 1;
+        const revealFade = elapsed >= 3950 ? Math.max(0, 1 - (elapsed - 3950) / 950) : 1;
 
-        // Luminous storm halo framing the SAMVIT wordmark
-        const logoGlow = ctx.createRadialGradient(cw * 0.5, ch * 0.5, 0, cw * 0.5, ch * 0.5, Math.min(cw, ch) * 0.52);
-        logoGlow.addColorStop(0, `rgba(0, 229, 255, ${0.18 * revealFade})`);
-        logoGlow.addColorStop(0.45, `rgba(23, 107, 255, ${0.1 * revealFade})`);
-        logoGlow.addColorStop(0.75, `rgba(139, 92, 246, ${0.08 * revealFade})`);
-        logoGlow.addColorStop(1, 'rgba(5, 7, 11, 0)');
+        const logoGlow = ctx.createRadialGradient(
+          cw * 0.5,
+          ch * 0.5,
+          0,
+          cw * 0.5,
+          ch * 0.5,
+          Math.min(cw, ch) * 0.52
+        );
+        logoGlow.addColorStop(0, `rgba(0, 229, 163, ${0.18 * revealFade})`);
+        logoGlow.addColorStop(0.45, `rgba(0, 229, 255, ${0.1 * revealFade})`);
+        logoGlow.addColorStop(1, 'rgba(4, 7, 9, 0)');
         ctx.fillStyle = logoGlow;
         ctx.fillRect(0, 0, cw, ch);
 
-        // Delicate electric arc traces dancing around the SAMVIT letters
-        if (elapsed - lastMiniArcTime > 170 && elapsed < 4250) {
+        if (elapsed - lastMiniArcTime > 190 && elapsed < 4200) {
           lastMiniArcTime = elapsed;
-          const span = Math.min(cw * 0.68, 620);
+          const span = Math.min(cw * 0.68, 600);
           const xStart = cw * 0.5 + (Math.random() - 0.5) * span;
-          const yStart = ch * 0.5 + (Math.random() - 0.5) * 90;
+          const yStart = ch * 0.5 + (Math.random() - 0.5) * 85;
           const angle = Math.random() * Math.PI * 2;
-          const len = 55 + Math.random() * 110;
+          const len = 55 + Math.random() * 105;
           miniArcs.push({
             points: buildBoltPoints(
               xStart,
               yStart,
               xStart + Math.cos(angle) * len,
               yStart + Math.sin(angle) * len * 0.5,
-              22,
+              20,
               2
             ),
             life: 1,
-            color: Math.random() < 0.65 ? '#00E5FF' : '#8B5CF6',
+            color: Math.random() < 0.6 ? '#00E5A3' : '#00E5FF',
           });
         }
 
         miniArcs = miniArcs.filter((arc) => arc.life > 0.05);
         miniArcs.forEach((arc) => {
-          drawBoltPolyline(ctx, arc.points, arc.life * 0.65 * revealFade, 1.2, arc.color);
-          arc.life -= 0.085;
+          drawBoltPolyline(ctx, arc.points, arc.life * 0.62 * revealFade, 1.2, arc.color);
+          arc.life -= 0.09;
         });
       }
 
-      // Render burst sparks & ionized embers for 1.0 -> 5.0s
-      if (elapsed >= 1000) {
-        const endFade = elapsed >= 4000 ? Math.max(0, 1 - (elapsed - 4000) / 950) : 1;
-        particles.forEach((p) => {
+      if (elapsed >= 950) {
+        const endFade = elapsed >= 3950 ? Math.max(0, 1 - (elapsed - 3950) / 950) : 1;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
           p.x += p.vx;
           p.y += p.vy;
           if (p.spark) {
             p.vx *= 0.965;
             p.vy = p.vy * 0.965 + 0.04;
-            p.alpha *= 0.978;
+            p.alpha *= 0.976;
           }
           const a = Math.max(0, p.alpha * endFade);
-          if (a <= 0.01) return;
+          if (a <= 0.01) continue;
           ctx.beginPath();
           ctx.fillStyle = p.color;
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = p.spark ? 10 : 4;
           ctx.globalAlpha = a;
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
-        });
+        }
         ctx.globalAlpha = 1;
-        ctx.shadowBlur = 0;
       }
 
       if (elapsed >= INTRO_DURATION) {
@@ -494,19 +550,20 @@ export function CinematicIntro({ onComplete }) {
     rafRef.current = requestAnimationFrame(animate);
 
     return () => {
+      cancelled = true;
       cancelAnimationFrame(rafRef.current);
-      window.removeEventListener('resize', handleResize);
-      if (!finishedRef.current) {
-        thunderAudio.stopAll();
-      }
+      clearTimeout(safetyTimerRef.current);
+      window.removeEventListener('resize', setCanvasSize);
+      window.removeEventListener('keydown', onFirstKey);
     };
-  }, [finishIntro]);
+  }, [finishIntro, activateAudioNow]);
 
   return (
     <motion.div
       initial={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] } }}
-      className="fixed inset-0 z-[100] bg-[#05070B] overflow-hidden flex items-center justify-center select-none"
+      exit={{ opacity: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } }}
+      onPointerDown={handleAnyGestureUnlock}
+      className="fixed inset-0 z-[100] bg-[#040709] overflow-hidden flex items-center justify-center select-none cursor-pointer"
       role="dialog"
       aria-label="SAMVIT 2026 cinematic opening sequence"
     >
@@ -516,91 +573,85 @@ export function CinematicIntro({ onComplete }) {
         className="absolute inset-0 will-change-transform"
         style={{ transform: 'translate3d(0, 0, 0)' }}
       >
-        {/* High-DPI procedural lightning + ionized particle canvas */}
         <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
 
-        {/* Dramatic atmospheric lightning flash overlay */}
         <div
           ref={flashRef}
           className="absolute inset-0 pointer-events-none"
           style={{
             opacity: 0,
             background:
-              'radial-gradient(circle at 50% 44%, rgba(245,250,255,0.95) 0%, rgba(145,225,255,0.62) 32%, rgba(23,107,255,0.28) 68%, rgba(5,7,11,0.1) 100%)',
+              'radial-gradient(circle at 50% 44%, rgba(245,255,252,0.92) 0%, rgba(120,245,220,0.58) 32%, rgba(0,229,255,0.24) 68%, rgba(4,7,9,0.1) 100%)',
           }}
         />
       </div>
 
-      {/* Subtle architectural vignette */}
       <div className="absolute inset-0 vignette-overlay pointer-events-none" />
 
-      {/* Center build-up subtle pulse cue (0-1s) */}
+      {/* Center build-up cue */}
       <AnimatePresence>
         {phase === 'buildup' && (
           <motion.div
             key="buildup-cue"
-            initial={{ opacity: 0, letterSpacing: '0.5em' }}
-            animate={{ opacity: [0, 0.75, 0.35], letterSpacing: '0.72em' }}
-            exit={{ opacity: 0, scale: 1.15 }}
-            transition={{ duration: 0.85, ease: 'easeOut' }}
-            className="relative z-10 font-mono text-[10px] sm:text-xs uppercase text-cyan-electric/75 text-center"
+            initial={{ opacity: 0, letterSpacing: '0.45em' }}
+            animate={{ opacity: [0, 0.85, 0.45], letterSpacing: '0.68em' }}
+            exit={{ opacity: 0, scale: 1.12 }}
+            transition={{ duration: 0.8, ease: 'easeOut' }}
+            className="relative z-10 flex flex-col items-center gap-3 text-center"
           >
-            IGNITING SYSTEM
+            <span className="font-mono text-[10px] sm:text-xs uppercase text-summit/85">
+              IGNITING SYSTEM
+            </span>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* SAMVIT luminous metallic wordmark reveal (2.0 -> 5.0s) */}
+      {/* SAMVIT luminous metallic wordmark reveal */}
       <AnimatePresence>
         {(phase === 'reveal' || phase === 'exit') && (
           <motion.div
             key="samvit-wordmark"
-            initial={{ opacity: 0, scale: 0.84, filter: 'blur(14px)' }}
+            initial={{ opacity: 0, scale: 0.85 }}
             animate={
               phase === 'exit'
-                ? { opacity: 0, scale: 1.24, filter: 'blur(8px)' }
-                : { opacity: 1, scale: 1, filter: 'blur(0px)' }
+                ? { opacity: 0, scale: 1.22 }
+                : { opacity: 1, scale: 1 }
             }
             transition={{
-              duration: phase === 'exit' ? 0.92 : 0.72,
+              duration: phase === 'exit' ? 0.85 : 0.65,
               ease: [0.16, 1, 0.3, 1],
             }}
-            className="relative z-20 flex flex-col items-center px-6 text-center"
+            className="relative z-20 flex flex-col items-center px-6 text-center pointer-events-none"
           >
-            {/* Electric overline tag */}
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.12, duration: 0.5 }}
-              className="mb-4 inline-flex items-center gap-2 font-mono text-[10px] sm:text-xs tracking-[0.42em] uppercase text-cyan-electric/90"
+              transition={{ delay: 0.1, duration: 0.45 }}
+              className="mb-4 inline-flex items-center gap-2 font-mono text-[10px] sm:text-xs tracking-[0.42em] uppercase text-summit/95"
             >
-              <Zap className="w-3.5 h-3.5 fill-cyan-electric/40" />
+              <Zap className="w-3.5 h-3.5 fill-summit/40" />
               <span>EDITION 2026</span>
-              <Zap className="w-3.5 h-3.5 fill-cyan-electric/40" />
+              <Zap className="w-3.5 h-3.5 fill-summit/40" />
             </motion.div>
 
-            {/* Primary luminous SAMVIT title */}
             <div className="relative overflow-hidden py-1">
-              <h1 className="font-display font-black text-5xl sm:text-7xl md:text-8xl lg:text-[7.5rem] tracking-[0.22em] pl-[0.22em] leading-none text-samvit-intro">
+              <h1 className="font-orbitron font-black text-5xl sm:text-7xl md:text-8xl lg:text-[7.5rem] tracking-[0.22em] pl-[0.22em] leading-none text-samvit-intro">
                 SAMVIT
               </h1>
-              {/* Metallic laser light sweep */}
               <div className="pointer-events-none absolute inset-0 intro-sweep bg-gradient-to-r from-transparent via-white/75 to-transparent w-1/3 mix-blend-overlay" />
             </div>
 
-            {/* Precision luminous underline */}
             <motion.div
               initial={{ scaleX: 0, opacity: 0 }}
               animate={{ scaleX: 1, opacity: 1 }}
-              transition={{ delay: 0.18, duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-5 h-[1.5px] w-48 sm:w-80 bg-gradient-to-r from-transparent via-cyan-electric to-transparent shadow-[0_0_16px_rgba(0,229,255,0.8)]"
+              transition={{ delay: 0.16, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-5 h-[1.5px] w-48 sm:w-80 bg-gradient-to-r from-transparent via-summit to-transparent shadow-[0_0_16px_rgba(0,229,163,0.85)]"
             />
 
-            {/* Tagline echo */}
             <motion.p
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 0.9, y: 0 }}
-              transition={{ delay: 0.38, duration: 0.6 }}
+              transition={{ delay: 0.32, duration: 0.55 }}
               className="mt-5 font-heading text-[11px] sm:text-sm tracking-[0.34em] uppercase text-ice/80"
             >
               Think Beyond · Build The Impossible
@@ -609,15 +660,33 @@ export function CinematicIntro({ onComplete }) {
         )}
       </AnimatePresence>
 
-      {/* Top/Bottom utility controls: Sound Mute/Unmute & Skip Intro */}
+      {/* Center-bottom gentle tap hint only when browser blocked autoplay */}
+      <AnimatePresence>
+        {audioNeedsGesture && !muted && (
+          <motion.div
+            key="tap-sound-banner"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            className="fixed top-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
+          >
+            <div className="inline-flex items-center gap-2 rounded-full border border-summit/55 bg-[#061513]/85 backdrop-blur-md px-4 py-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-summit shadow-[0_0_24px_rgba(0,229,163,0.3)]">
+              <Volume2 className="w-3.5 h-3.5 animate-pulse" />
+              <span>Tap anywhere for thunder sound</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Bottom utility controls */}
       <div className="fixed bottom-8 left-6 right-6 z-30 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={handleToggleAudio}
           className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-[11px] font-mono uppercase tracking-[0.18em] backdrop-blur-md transition-all ${
-            audioNeedsGesture
-              ? 'border-cyan-electric/70 bg-cyan-electric/15 text-ice shadow-[0_0_20px_rgba(0,229,255,0.3)] hover:bg-cyan-electric/25'
-              : 'border-white/15 bg-navy/60 text-ice/80 hover:border-cyan-electric/50 hover:text-ice'
+            audioNeedsGesture && !muted
+              ? 'border-summit/75 bg-summit/18 text-white shadow-[0_0_22px_rgba(0,229,163,0.35)] hover:bg-summit/28'
+              : 'border-white/15 bg-void/70 text-ice/82 hover:border-summit/55 hover:text-white'
           }`}
           aria-label={muted ? 'Unmute thunder audio' : 'Mute thunder audio'}
         >
@@ -628,13 +697,13 @@ export function CinematicIntro({ onComplete }) {
             </>
           ) : (
             <>
-              <Volume2 className="w-3.5 h-3.5 text-cyan-electric" />
+              <Volume2 className="w-3.5 h-3.5 text-summit" />
               <span>{audioNeedsGesture ? 'Enable Thunder Audio' : 'Thunder On'}</span>
               {!audioNeedsGesture && (
                 <span className="inline-flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
-                  <span className="w-[2px] h-full bg-cyan-electric eq-bar" style={{ animationDelay: '0ms' }} />
-                  <span className="w-[2px] h-full bg-cyan-electric eq-bar" style={{ animationDelay: '220ms' }} />
-                  <span className="w-[2px] h-full bg-violet-electric eq-bar" style={{ animationDelay: '410ms' }} />
+                  <span className="w-[2px] h-full bg-summit eq-bar" style={{ animationDelay: '0ms' }} />
+                  <span className="w-[2px] h-full bg-summit eq-bar" style={{ animationDelay: '220ms' }} />
+                  <span className="w-[2px] h-full bg-cyan-electric eq-bar" style={{ animationDelay: '410ms' }} />
                 </span>
               )}
             </>
@@ -644,14 +713,14 @@ export function CinematicIntro({ onComplete }) {
         <button
           type="button"
           onClick={handleSkip}
-          className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-navy/60 px-4 py-2 text-[11px] font-mono uppercase tracking-[0.2em] text-ice/80 backdrop-blur-md transition-all hover:border-cyan-electric/60 hover:text-ice hover:shadow-[0_0_22px_rgba(0,229,255,0.22)]"
+          className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-void/70 px-4 py-2 text-[11px] font-mono uppercase tracking-[0.2em] text-ice/82 backdrop-blur-md transition-all hover:border-summit/60 hover:text-white hover:shadow-[0_0_22px_rgba(0,229,163,0.22)]"
         >
           <span>Skip Intro</span>
-          <FastForward className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 text-cyan-electric" />
+          <FastForward className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5 text-summit" />
         </button>
       </div>
 
-      {/* Razor-thin cinematic progress bar along bottom edge */}
+      {/* Bottom progress bar */}
       <div className="fixed bottom-0 left-0 right-0 h-[2px] bg-white/10 z-30">
         <div
           ref={progressBarRef}

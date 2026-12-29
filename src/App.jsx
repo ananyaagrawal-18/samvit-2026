@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useEvent } from './context/EventContext';
 import { CinematicIntro } from './components/CinematicIntro';
+import { thunderAudio } from './utils/thunderAudio';
 import { AmbientUniverse } from './components/AmbientUniverse';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
@@ -61,6 +62,9 @@ export default function App() {
   }, []);
 
   const handleReplayIntro = useCallback(() => {
+    // Synchronously unlock Web Audio right inside the user click gesture!
+    thunderAudio.setMuted(false);
+    thunderAudio.resumeSync();
     window.scrollTo({ top: 0, behavior: 'instant' });
     setIntroKey((k) => k + 1);
     setShowIntro(true);
