@@ -162,11 +162,6 @@ export function CinematicIntro({ onComplete }) {
   const handleToggleAudio = useCallback(
     async (e) => {
       e.stopPropagation();
-      if (audioNeedsGesture) {
-        await activateAudioNow();
-        return;
-      }
-
       const nextMuted = !mutedRef.current;
       mutedRef.current = nextMuted;
       setMuted(nextMuted);
@@ -175,7 +170,7 @@ export function CinematicIntro({ onComplete }) {
         await activateAudioNow();
       }
     },
-    [audioNeedsGesture, activateAudioNow]
+    [activateAudioNow]
   );
 
   const handleSkip = useCallback(
@@ -660,34 +655,12 @@ export function CinematicIntro({ onComplete }) {
         )}
       </AnimatePresence>
 
-      {/* Center-bottom gentle tap hint only when browser blocked autoplay */}
-      <AnimatePresence>
-        {audioNeedsGesture && !muted && (
-          <motion.div
-            key="tap-sound-banner"
-            initial={{ opacity: 0, y: -12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            className="fixed top-6 left-1/2 -translate-x-1/2 z-30 pointer-events-none"
-          >
-            <div className="inline-flex items-center gap-2 rounded-full border border-summit/55 bg-[#061513]/85 backdrop-blur-md px-4 py-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-summit shadow-[0_0_24px_rgba(0,229,163,0.3)]">
-              <Volume2 className="w-3.5 h-3.5 animate-pulse" />
-              <span>Tap anywhere for thunder sound</span>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
       {/* Bottom utility controls */}
       <div className="fixed bottom-8 left-6 right-6 z-30 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={handleToggleAudio}
-          className={`inline-flex items-center gap-2.5 rounded-full border px-4 py-2 text-[11px] font-mono uppercase tracking-[0.18em] backdrop-blur-md transition-all ${
-            audioNeedsGesture && !muted
-              ? 'border-summit/75 bg-summit/18 text-white shadow-[0_0_22px_rgba(0,229,163,0.35)] hover:bg-summit/28'
-              : 'border-white/15 bg-void/70 text-ice/82 hover:border-summit/55 hover:text-white'
-          }`}
+          className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-void/70 px-4 py-2 text-[11px] font-mono uppercase tracking-[0.18em] text-ice/85 backdrop-blur-md transition-all hover:border-summit/55 hover:text-white"
           aria-label={muted ? 'Unmute thunder audio' : 'Mute thunder audio'}
         >
           {muted ? (
@@ -698,14 +671,12 @@ export function CinematicIntro({ onComplete }) {
           ) : (
             <>
               <Volume2 className="w-3.5 h-3.5 text-summit" />
-              <span>{audioNeedsGesture ? 'Enable Thunder Audio' : 'Thunder On'}</span>
-              {!audioNeedsGesture && (
-                <span className="inline-flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
-                  <span className="w-[2px] h-full bg-summit eq-bar" style={{ animationDelay: '0ms' }} />
-                  <span className="w-[2px] h-full bg-summit eq-bar" style={{ animationDelay: '220ms' }} />
-                  <span className="w-[2px] h-full bg-cyan-electric eq-bar" style={{ animationDelay: '410ms' }} />
-                </span>
-              )}
+              <span>Thunder On</span>
+              <span className="inline-flex items-end gap-[2px] h-3 ml-0.5" aria-hidden="true">
+                <span className="w-[2px] h-full bg-summit eq-bar" style={{ animationDelay: '0ms' }} />
+                <span className="w-[2px] h-full bg-summit eq-bar" style={{ animationDelay: '220ms' }} />
+                <span className="w-[2px] h-full bg-cyan-electric eq-bar" style={{ animationDelay: '410ms' }} />
+              </span>
             </>
           )}
         </button>
