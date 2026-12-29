@@ -180,6 +180,8 @@ export function Hero({ onRegisterClick, introDone }) {
           <span>{eventConfig.meta.venue}</span>
           <span className="h-3.5 w-[1px] bg-ice/25" aria-hidden="true" />
           <span className="text-summit">{eventConfig.meta.duration} · {eventConfig.meta.teamSize}</span>
+          <span className="h-3.5 w-[1px] bg-ice/25" aria-hidden="true" />
+          <span className="text-white font-semibold">{eventConfig.meta.registrationFee}</span>
           <span className="h-3.5 w-[1px] bg-ice/25 hidden sm:inline-block" aria-hidden="true" />
           <span className="hidden sm:inline text-cyan-electric">{eventConfig.meta.registrationStatus}</span>
         </div>

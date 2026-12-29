@@ -571,9 +571,9 @@ export function AdminDashboard({ onBackToSite }) {
                         onChange={(e) => setNewTeam({ ...newTeam, teamSize: Number(e.target.value) })}
                         className={`${inputCls} bg-[#060C0E]`}
                       >
-                        {[1, 2, 3, 4].map((n) => (
+                        {[2, 3, 4].map((n) => (
                           <option key={n} value={n}>
-                            {n} Member{n > 1 ? 's' : ''}
+                            {n} Members
                           </option>
                         ))}
                       </select>
@@ -875,6 +875,19 @@ export function AdminDashboard({ onBackToSite }) {
                         setContentDraft({
                           ...contentDraft,
                           meta: { ...contentDraft.meta, teamSize: e.target.value },
+                        })
+                      }
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Registration Fee</label>
+                    <input
+                      value={contentDraft.meta.registrationFee || '₹250 / TEAM'}
+                      onChange={(e) =>
+                        setContentDraft({
+                          ...contentDraft,
+                          meta: { ...contentDraft.meta, registrationFee: e.target.value },
                         })
                       }
                       className={inputCls}

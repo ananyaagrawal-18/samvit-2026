@@ -60,7 +60,7 @@ export function Domains({ onRegisterClick }) {
           </h2>
           <p className="mt-4 text-sm sm:text-base text-ice/66 leading-relaxed">
             From autonomous AI systems to zero-trust security, choose your frontier and engineer a
-            breakthrough prototype in 36 hours.
+            breakthrough prototype in 6 hours.
           </p>
           <button
             type="button"

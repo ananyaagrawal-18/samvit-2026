@@ -5,19 +5,15 @@ import { useEvent } from '../context/EventContext';
 const TABS = [
   { id: 'all', label: 'Full Schedule' },
   { id: 'pre', label: 'Pre-Event' },
-  { id: 'day1', label: 'Day 01' },
-  { id: 'day2', label: 'Day 02' },
+  { id: 'day', label: 'Event Day (20 Feb)' },
 ];
 
 function getBucket(item) {
   const tag = (item.tag || '').toUpperCase();
-  if (tag.includes('PRE') || tag.includes('COLLAB')) return 'pre';
-  if (tag.includes('DAY 01') || tag.includes('SPRINT') || tag.includes('CHECK')) return 'day1';
-  if (tag.includes('DAY 02') || tag.includes('EVAL') || tag.includes('FINALE')) return 'day2';
+  if (tag.includes('PRE')) return 'pre';
   const num = Number(item.phase);
   if (num <= 2) return 'pre';
-  if (num <= 5) return 'day1';
-  return 'day2';
+  return 'day';
 }
 
 export function Timeline() {

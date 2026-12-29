@@ -89,15 +89,20 @@ export function RegisterModal({ open, onClose, initialTrack = '' }) {
 
             {!submittedTeam ? (
               <>
-                <div className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.26em] text-summit mb-2">
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>{eventConfig.brand.fullName}</span>
+                <div className="flex items-center justify-between gap-3 flex-wrap mb-1">
+                  <div className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.26em] text-summit">
+                    <Zap className="w-3.5 h-3.5" />
+                    <span>{eventConfig.brand.fullName}</span>
+                  </div>
+                  <span className="inline-flex items-center rounded-full border border-summit/40 bg-summit/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-summit">
+                    {eventConfig.meta.registrationFee} · {eventConfig.meta.teamSize}
+                  </span>
                 </div>
                 <h3 className="font-display font-bold text-2xl text-white">
                   Register Your Team
                 </h3>
                 <p className="mt-1.5 text-xs sm:text-sm text-ice/60">
-                  Submit your team details to lock your entry in the SAMVIT tracker.
+                  {eventConfig.meta.duration} sprint on {eventConfig.meta.date}. Submit your team details below.
                 </p>
 
                 {/* Promotional Partner Payment & Registration Anchor */}
@@ -224,9 +229,9 @@ export function RegisterModal({ open, onClose, initialTrack = '' }) {
                         onChange={(e) => setForm({ ...form, teamSize: Number(e.target.value) })}
                         className="w-full rounded-xl border border-white/12 bg-[#060C0E] px-3.5 py-2.5 text-sm text-ice focus:outline-none focus:border-summit/70 transition-colors"
                       >
-                        {[1, 2, 3, 4].map((n) => (
+                        {[2, 3, 4].map((n) => (
                           <option key={n} value={n}>
-                            {n} Member{n > 1 ? 's' : ''}
+                            {n} Members
                           </option>
                         ))}
                       </select>
