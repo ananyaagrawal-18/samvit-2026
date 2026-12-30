@@ -1,5 +1,5 @@
 /**
- * SAMVIT 2026 — Editable Event Configuration
+ * SAMVIT 2027 — Editable Event Configuration
  * ------------------------------------------
  * Update dates, venue, prize amounts, sponsor names, registration links,
  * and contact details in this single file. Every section reads from here.
@@ -8,17 +8,17 @@
 export const eventConfig = {
   brand: {
     name: 'SAMVIT',
-    year: '2026',
-    fullName: 'SAMVIT 2026',
+    year: '2027',
+    fullName: 'SAMVIT 2027',
     tagline: 'THINK BEYOND. BUILD THE IMPOSSIBLE.',
     eyebrow: 'INTERNATIONAL INNOVATION HACKATHON',
     heroSupport:
       'Where innovation meets intelligence. Where ideas transform into impact. A platform for creators, innovators and problem-solvers to build the future.',
-    logoAlt: 'SAMVIT 2026 Emblem',
+    logoAlt: 'SAMVIT 2027 Emblem',
   },
 
   meta: {
-    date: '20 FEB (TENTATIVE)',
+    date: '20 FEB 2027 (TENTATIVE)',
     shortDate: '20 FEB · 6-HOUR SPRINT',
     duration: '6 HOURS',
     venue: '[AUDITORIUM / TECH PARK, CITY]',
@@ -255,7 +255,7 @@ export const eventConfig = {
       date: '20 FEB (Tentative)',
       time: '05:30 PM IST',
       tag: 'FINALE',
-      description: 'Crowning the champions of SAMVIT 2026, trophy presentation, and closing ceremony.',
+      description: 'Crowning the champions of SAMVIT 2027, trophy presentation, and closing ceremony.',
     },
   ],
 
@@ -328,19 +328,19 @@ export const eventConfig = {
     institution: '[COLLEGE / INSTITUTION NAME PLACEHOLDER]',
     department: '[DEPARTMENT / INNOVATION CELL PLACEHOLDER]',
     address: '[Campus Address, City, State — PIN]',
-    email: 'contact@samvit2026.edu',
+    email: 'contact@samvit2027.edu',
     phone: '+91 [00000 00000]',
     coordinators: [
       { role: 'Lead Organizer', name: '[Coordinator Name]', contact: '+91 [00000 00001]' },
-      { role: 'Sponsorship Lead', name: '[Coordinator Name]', contact: 'sponsors@samvit2026.edu' },
+      { role: 'Sponsorship Lead', name: '[Coordinator Name]', contact: 'sponsors@samvit2027.edu' },
     ],
     socials: [
-      { name: 'Instagram', handle: '@samvit2026', url: 'https://instagram.com' },
+      { name: 'Instagram', handle: '@samvit2027', url: 'https://instagram.com' },
       { name: 'LinkedIn', handle: 'SAMVIT Hackathon', url: 'https://linkedin.com' },
-      { name: 'X / Twitter', handle: '@samvit_2026', url: 'https://x.com' },
-      { name: 'GitHub', handle: 'samvit-2026', url: 'https://github.com' },
+      { name: 'X / Twitter', handle: '@samvit_2027', url: 'https://x.com' },
+      { name: 'GitHub', handle: 'samvit-2027', url: 'https://github.com' },
     ],
-    copyright: '© 2026 SAMVIT — [Institution Name Placeholder]. All rights reserved.',
+    copyright: '© 2027 SAMVIT — [Institution Name Placeholder]. All rights reserved.',
   },
 
   navLinks: [

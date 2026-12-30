@@ -66,7 +66,7 @@ export function RegisterModal({ open, onClose, initialTrack = '' }) {
           onClick={onClose}
           role="dialog"
           aria-modal="true"
-          aria-label="Register for SAMVIT 2026"
+          aria-label="Register for SAMVIT 2027"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.92, y: 20 }}

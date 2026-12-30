@@ -164,7 +164,7 @@ export function Timeline() {
               <div className="aspect-[16/10] overflow-hidden">
                 <img
                   src="https://pifxeumqxtjqogksogqu.supabase.co/storage/v1/object/public/samvit-media/summit-stage.jpg"
-                  alt="SAMVIT 2026 keynote auditorium and hackathon arena"
+                  alt="SAMVIT 2027 keynote auditorium and hackathon arena"
                   className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                 />
               </div>

@@ -584,7 +584,7 @@ export function CinematicIntro({ onComplete, skipGate = false }) {
         mode === 'gate' ? 'cursor-pointer' : ''
       }`}
       role="dialog"
-      aria-label="SAMVIT 2026 cinematic opening sequence"
+      aria-label="SAMVIT 2027 cinematic opening sequence"
     >
       {/* Sleek 1-click entry curtain shown ONLY when the browser blocked unmuted autoplay */}
       <AnimatePresence>
@@ -606,7 +606,7 @@ export function CinematicIntro({ onComplete, skipGate = false }) {
 
             <div className="relative mb-3 inline-flex items-center gap-2 font-mono text-[10px] sm:text-xs tracking-[0.38em] uppercase text-summit/90">
               <Zap className="w-3.5 h-3.5 fill-summit/40" />
-              <span>SAMVIT 2026</span>
+              <span>SAMVIT 2027</span>
               <Zap className="w-3.5 h-3.5 fill-summit/40" />
             </div>
 
@@ -693,7 +693,7 @@ export function CinematicIntro({ onComplete, skipGate = false }) {
               className="mb-4 inline-flex items-center gap-2 font-mono text-[10px] sm:text-xs tracking-[0.42em] uppercase text-summit/95"
             >
               <Zap className="w-3.5 h-3.5 fill-summit/40" />
-              <span>EDITION 2026</span>
+              <span>EDITION 2027</span>
               <Zap className="w-3.5 h-3.5 fill-summit/40" />
             </motion.div>
 

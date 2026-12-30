@@ -100,7 +100,7 @@ export function Prizes({ onRegisterClick }) {
 
             <p className="mt-4 text-sm sm:text-base text-ice/68 leading-relaxed max-w-md mx-auto lg:mx-0">
               Exciting rewards, sculpted metallic trophies, cloud credits, and mentorship await the
-              brightest minds at SAMVIT 2026.
+              brightest minds at SAMVIT 2027.
             </p>
 
             <div className="mt-5 font-mono text-xs uppercase tracking-[0.18em] text-ice/55">

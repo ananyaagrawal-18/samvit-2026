@@ -64,11 +64,11 @@ export function Sponsors() {
             </h2>
             <p className="mt-4 text-sm sm:text-base text-ice/66 leading-relaxed max-w-md mx-auto lg:mx-0">
               Proudly supported by forward-thinking partners powering innovation, mentorship, and
-              rewards at SAMVIT 2026.
+              rewards at SAMVIT 2027.
             </p>
             <div className="mt-7 sm:mt-8 flex justify-center lg:justify-start">
               <a
-                href={`mailto:${eventConfig.contact.email}?subject=SAMVIT%202026%20Sponsorship%20Inquiry`}
+                href={`mailto:${eventConfig.contact.email}?subject=SAMVIT%202027%20Sponsorship%20Inquiry`}
                 className="w-full sm:w-auto btn-summit rounded-lg sm:rounded-md px-6 py-3.5 sm:py-3 text-xs sm:text-sm font-heading font-bold tracking-[0.04em] inline-flex items-center justify-center gap-1.5"
               >
                 <span>Become a Sponsor</span>

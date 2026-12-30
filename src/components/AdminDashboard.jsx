@@ -207,7 +207,7 @@ export function AdminDashboard({ onBackToSite }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'samvit-2026-registrations.csv';
+    a.download = 'samvit-2027-registrations.csv';
     a.click();
     URL.revokeObjectURL(url);
     showToast('Exported registrations CSV!');
@@ -299,7 +299,7 @@ export function AdminDashboard({ onBackToSite }) {
       {
         phase: nextNum,
         title: 'New Milestone',
-        date: '[DD MONTH 2026]',
+        date: '20 FEB 2027',
         time: '[12:00 PM IST]',
         tag: 'DAY 02',
         description: 'Describe what happens during this milestone.',
