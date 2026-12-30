@@ -61,9 +61,8 @@ export function Navbar({ onRegisterClick, onReplayIntro, onOpenAdmin }) {
             aria-label="SAMVIT Home"
           >
             <SamvitLogo
-              className="h-8 w-8 transition-transform duration-300 group-hover:scale-105"
+              className="h-8 sm:h-9 transition-transform duration-300 group-hover:scale-[1.03]"
               showWordmark
-              wordmarkClass="text-lg sm:text-xl"
             />
           </a>
 

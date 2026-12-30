@@ -156,7 +156,7 @@ export function Footer({ onReplayIntro, onOpenAdmin }) {
         {/* Bottom bar: Logo + quick nav + copyright */}
         <div className="pt-8 flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-ice/48">
           <div className="flex items-center gap-6">
-            <SamvitLogo className="h-6 w-6" showWordmark wordmarkClass="text-sm" />
+            <SamvitLogo className="h-7" showWordmark />
             <div className="hidden sm:flex items-center gap-5">
               {eventConfig.navLinks.map((l) => (
                 <a

@@ -57,7 +57,7 @@ export function AdminLogin({ onBackToSite }) {
           <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-summit via-cyan-electric to-summit" />
 
           <div className="flex items-center justify-between mb-6">
-            <SamvitLogo className="h-9 w-9" showWordmark wordmarkClass="text-lg" />
+            <SamvitLogo className="h-8 sm:h-9" showWordmark />
             <span className="inline-flex items-center gap-1.5 rounded-full border border-summit/35 bg-summit/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-summit">
               <ShieldCheck className="w-3 h-3" />
               Admin

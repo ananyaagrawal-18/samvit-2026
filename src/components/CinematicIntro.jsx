@@ -697,10 +697,13 @@ export function CinematicIntro({ onComplete, skipGate = false }) {
               <Zap className="w-3.5 h-3.5 fill-summit/40" />
             </motion.div>
 
-            <div className="relative overflow-hidden py-1">
-              <h1 className="font-orbitron font-black text-5xl sm:text-7xl md:text-8xl lg:text-[7.5rem] tracking-[0.22em] pl-[0.22em] leading-none text-samvit-intro">
-                SAMVIT
-              </h1>
+            <div className="relative overflow-hidden py-2 px-2">
+              <img
+                src="/images/samvit-logo.png"
+                alt="SAMVIT"
+                className="w-[290px] sm:w-[440px] md:w-[560px] lg:w-[660px] h-auto object-contain select-none drop-shadow-[0_0_28px_rgba(0,229,163,0.45)]"
+                draggable={false}
+              />
               <div className="pointer-events-none absolute inset-0 intro-sweep bg-gradient-to-r from-transparent via-white/75 to-transparent w-1/3 mix-blend-overlay" />
             </div>
 

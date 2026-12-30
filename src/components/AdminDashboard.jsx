@@ -383,7 +383,7 @@ export function AdminDashboard({ onBackToSite }) {
         }`}
       >
         <div className="h-20 px-6 flex items-center justify-between border-b border-white/[0.07]">
-          <SamvitLogo className="h-8 w-8" showWordmark wordmarkClass="text-base" />
+          <SamvitLogo className="h-7" showWordmark />
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
