@@ -1,11 +1,33 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  UserPlus,
+  Users,
+  Mic,
+  Zap,
+  Compass,
+  Upload,
+  Award,
+  Trophy,
+  Sparkles,
+} from 'lucide-react';
 import { useEvent } from '../context/EventContext';
 
 const TABS = [
-  { id: 'all', label: 'All' },
+  { id: 'all', label: 'All Phases' },
   { id: 'pre', label: 'Pre-Event' },
-  { id: 'day', label: '20 Feb' },
+  { id: 'day', label: '20 Feb Sprint' },
+];
+
+const PHASE_ICONS = [
+  UserPlus,
+  Users,
+  Mic,
+  Zap,
+  Compass,
+  Upload,
+  Award,
+  Trophy,
 ];
 
 function getBucket(item) {
@@ -19,18 +41,51 @@ function getBucket(item) {
 export function Timeline() {
   const { config: eventConfig } = useEvent();
   const [activeTab, setActiveTab] = useState('all');
+  const [hoveredIdx, setHoveredIdx] = useState(null);
 
   const items =
     activeTab === 'all'
       ? eventConfig.timeline
       : eventConfig.timeline.filter((item) => getBucket(item) === activeTab);
 
+  // Build dynamic ascending trajectory polyline points matching the "Our Story" reference visual!
+  const svgW = 1000;
+  const svgH = 220;
+  const count = Math.max(1, items.length);
+  const points = items.map((_, i) => {
+    const x = count === 1 ? svgW / 2 : 58 + (i / (count - 1)) * (svgW - 116);
+    const progress = count === 1 ? 0.5 : i / (count - 1);
+    // Smooth organic upward trajectory with slight realistic wave steps
+    const wave = Math.sin(i * 1.45) * 14;
+    const y = 185 - progress * 145 + wave * (1 - progress * 0.4);
+    return { x, y };
+  });
+
+  const pathD = points
+    .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+    .join(' ');
+
+  const areaD =
+    points.length > 0
+      ? `${pathD} L ${points[points.length - 1].x.toFixed(1)} ${svgH} L ${points[0].x.toFixed(1)} ${svgH} Z`
+      : '';
+
   return (
     <section id="timeline" className="relative py-20 sm:py-32 overflow-hidden">
       <div className="absolute top-0 inset-x-0 h-[1px] section-seam" aria-hidden="true" />
 
-      <div className="max-w-7xl mx-auto px-5 sm:px-8">
-        {/* Top bar: centered on phone, split on md+ */}
+      {/* Dramatic studio spotlight glow mimicking the dark glowing wall in reference */}
+      <div
+        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[420px] opacity-30 blur-[120px]"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 25%, rgba(220,255,245,0.22) 0%, rgba(0,229,163,0.18) 38%, rgba(0,229,255,0.08) 65%, transparent 80%)',
+        }}
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8">
+        {/* Top bar */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 sm:mb-14">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -40,15 +95,16 @@ export function Timeline() {
             className="text-center md:text-left"
           >
             <div className="inline-flex items-center gap-3 mb-3 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-summit">
-              <span>Event Schedule</span>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Event Journey</span>
               <span className="w-8 h-[1px] bg-summit/55" />
             </div>
             <h2 className="font-display font-bold text-3xl sm:text-5xl tracking-[-0.02em] text-white">
-              Mark Your <span className="text-summit-accent">Calendar</span>
+              The Road to <span className="text-summit-accent">Impact</span>
             </h2>
           </motion.div>
 
-          {/* Balanced full-width tab bar on mobile */}
+          {/* Balanced tab bar */}
           <div className="grid grid-cols-3 sm:inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-void/65 p-1.5 backdrop-blur-md w-full md:w-auto">
             {TABS.map((tab) => {
               const active = activeTab === tab.id;
@@ -75,57 +131,245 @@ export function Timeline() {
           </div>
         </div>
 
-        {/* Split layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
-          {/* Left: Clean left-spine on mobile, classic centered Time | Dot | Content on md+ */}
-          <div className="lg:col-span-6 relative">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeTab}
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.28 }}
-                className="relative space-y-5 sm:space-y-6"
+        {/* === DESKTOP: Futuristic Ascending Neon Trajectory Board (Our Story inspired!) === */}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.35 }}
+            className="hidden lg:block relative rounded-3xl border border-summit/20 bg-gradient-to-b from-[#081214]/90 via-[#04090B]/95 to-[#030608] p-8 xl:p-10 shadow-[0_30px_100px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.06)] overflow-hidden"
+          >
+            {/* Subtle overhead studio spotlight cone */}
+            <div
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[700px] h-[280px] opacity-35"
+              style={{
+                background:
+                  'radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.22) 0%, rgba(0,229,163,0.12) 45%, transparent 75%)',
+              }}
+              aria-hidden="true"
+            />
+
+            {/* Ascending glowing SVG trajectory curve */}
+            <div className="relative w-full h-[220px]">
+              <svg
+                viewBox={`0 0 ${svgW} ${svgH}`}
+                preserveAspectRatio="none"
+                className="w-full h-full overflow-visible"
               >
-                {/* Mobile left spine */}
-                <div
-                  className="md:hidden absolute top-2 bottom-2 left-[11px] w-[1.5px] bg-gradient-to-b from-summit/85 via-cyan-electric/45 to-summit/20"
-                  aria-hidden="true"
-                />
-                {/* Desktop aligned spine */}
-                <div
-                  className="hidden md:block absolute top-2 bottom-2 left-[132px] w-[1.5px] bg-gradient-to-b from-summit/80 via-cyan-electric/45 to-summit/20"
-                  aria-hidden="true"
+                <defs>
+                  <linearGradient id="tl-stroke" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#00E5A3" />
+                    <stop offset="55%" stopColor="#26F5C4" />
+                    <stop offset="100%" stopColor="#A6FFF0" />
+                  </linearGradient>
+                  <linearGradient id="tl-area" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="#00E5A3" stopOpacity="0.18" />
+                    <stop offset="100%" stopColor="#00E5A3" stopOpacity="0" />
+                  </linearGradient>
+                  <filter id="tl-glow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="5" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                {/* Filled atmospheric area under curve */}
+                <motion.path
+                  d={areaD}
+                  fill="url(#tl-area)"
+                  initial={{ opacity: 0 }}
+                  whileInView={{ opacity: 1 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 1.0, delay: 0.2 }}
                 />
 
-                {items.map((item, idx) => (
+                {/* Soft blurred outer beam */}
+                <motion.path
+                  d={pathD}
+                  fill="none"
+                  stroke="#00E5A3"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity="0.28"
+                  initial={{ pathLength: 0 }}
+                  whileInView={{ pathLength: 1 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+                />
+
+                {/* Razor-sharp glowing neon ascending trajectory line */}
+                <motion.path
+                  d={pathD}
+                  fill="none"
+                  stroke="url(#tl-stroke)"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  filter="url(#tl-glow)"
+                  initial={{ pathLength: 0 }}
+                  whileInView={{ pathLength: 1 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+                />
+
+                {/* Vertical hairline guide rails + glowing milestone nodes */}
+                {points.map((pt, idx) => {
+                  const isActive = hoveredIdx === idx;
+                  const isLast = idx === points.length - 1;
+                  return (
+                    <g key={idx}>
+                      {/* Vertical drop laser guide */}
+                      <line
+                        x1={pt.x}
+                        y1={pt.y + 8}
+                        x2={pt.x}
+                        y2={svgH + 14}
+                        stroke={isActive ? '#00E5A3' : 'rgba(255,255,255,0.12)'}
+                        strokeWidth={isActive ? '1.8' : '1'}
+                        strokeDasharray={isActive ? undefined : '2 4'}
+                      />
+                      {/* Pulsing halo */}
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isActive || isLast ? 15 : 10}
+                        fill="#00E5A3"
+                        opacity={isActive ? 0.38 : isLast ? 0.28 : 0.16}
+                      >
+                        <animate
+                          attributeName="r"
+                          values={isLast ? '11;20;11' : '8;14;8'}
+                          dur="2.4s"
+                          repeatCount="indefinite"
+                        />
+                      </circle>
+                      {/* Solid luminous node */}
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isActive || isLast ? 6.5 : 5}
+                        fill="#F4FFFC"
+                        stroke="#00E5A3"
+                        strokeWidth="2"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+
+            {/* Aligned milestone columns straight below the trajectory curve */}
+            <div
+              className="grid gap-3 pt-4"
+              style={{
+                gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`,
+              }}
+            >
+              {items.map((item, idx) => {
+                const Icon = PHASE_ICONS[idx % PHASE_ICONS.length];
+                const isActive = hoveredIdx === idx;
+                return (
                   <motion.div
                     key={item.phase}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: idx * 0.04, duration: 0.35 }}
-                    className="group relative pl-9 md:pl-0 md:grid md:grid-cols-[116px_32px_1fr] md:items-start"
+                    onMouseEnter={() => setHoveredIdx(idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    initial={{ opacity: 0, y: 18 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, amount: 0.2 }}
+                    transition={{ delay: 0.2 + idx * 0.06, duration: 0.55 }}
+                    className={`group relative flex flex-col items-center text-center px-2 py-4 rounded-2xl border transition-all duration-300 cursor-default ${
+                      isActive
+                        ? 'border-summit/55 bg-summit/[0.08] -translate-y-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.5),0_0_24px_rgba(0,229,163,0.18)]'
+                        : 'border-transparent hover:border-summit/30'
+                    }`}
                   >
-                    {/* Desktop left timestamp */}
-                    <div className="hidden md:block text-right pt-0.5 pr-1">
-                      <div className="font-mono text-xs font-semibold text-ice/80 group-hover:text-summit transition-colors leading-tight">
-                        {item.time.replace('[', '').replace(']', '').split('–')[0].trim()}
-                      </div>
-                      <div className="font-mono text-[9px] text-ice/40 mt-0.5">
-                        {item.tag}
-                      </div>
+                    {/* Minimal outlined luminous icon */}
+                    <div
+                      className={`w-11 h-11 rounded-xl border flex items-center justify-center mb-3 transition-all duration-300 ${
+                        isActive
+                          ? 'border-summit bg-summit/18 text-white shadow-[0_0_18px_rgba(0,229,163,0.45)] scale-110'
+                          : 'border-white/15 bg-white/[0.03] text-summit/85'
+                      }`}
+                    >
+                      <Icon className="w-5 h-5 stroke-[1.6]" />
                     </div>
 
-                    {/* Perfectly centered glowing node dot */}
-                    <div className="absolute left-[11px] top-1.5 -translate-x-1/2 md:static md:translate-x-0 md:flex md:justify-center md:pt-1.5">
-                      <span className="block w-2.5 h-2.5 rounded-full bg-summit ring-4 ring-[#040709] shadow-[0_0_12px_rgba(0,229,163,0.9)] group-hover:scale-125 transition-transform" />
+                    {/* Time / Tag */}
+                    <div className="font-mono text-[10px] font-semibold tracking-[0.12em] uppercase text-summit">
+                      {item.time.replace('[', '').replace(']', '').split('–')[0].trim()}
+                    </div>
+                    <div className="font-mono text-[9px] text-ice/42 mt-0.5 uppercase tracking-[0.12em]">
+                      {item.tag}
                     </div>
 
-                    {/* Content block */}
-                    <div className="pb-3 md:pb-1 border-b border-white/[0.06] md:border-white/[0.04]">
-                      {/* Mobile time + tag badge */}
-                      <div className="md:hidden flex flex-wrap items-center gap-2 mb-1">
+                    {/* Title */}
+                    <h3 className="mt-2 font-display font-bold text-sm leading-snug text-white group-hover:text-summit transition-colors">
+                      {item.title}
+                    </h3>
+
+                    {/* Description */}
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-ice/58 line-clamp-3">
+                      {item.description}
+                    </p>
+                  </motion.div>
+                );
+              })}
+            </div>
+
+            {/* Bottom glowing glass placard mirroring "OUR STORY" */}
+            <div className="mt-8 pt-6 border-t border-white/[0.06] flex items-center justify-between gap-4">
+              <div className="inline-flex items-center gap-3 rounded-xl border border-summit/35 bg-[#041413]/85 px-5 py-2.5 shadow-[0_10px_34px_rgba(0,229,163,0.22)]">
+                <span className="w-2 h-2 rounded-full bg-summit animate-pulse" />
+                <span className="font-orbitron font-bold text-xs tracking-[0.26em] text-white uppercase">
+                  {eventConfig.brand.fullName} · {eventConfig.meta.date}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 font-mono text-[11px] text-ice/55">
+                <span className="text-summit font-semibold">{eventConfig.meta.duration}</span>
+                <span>·</span>
+                <span>{eventConfig.meta.teamSize}</span>
+                <span>·</span>
+                <span className="text-white">{eventConfig.meta.registrationFee}</span>
+              </div>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+
+        {/* === MOBILE & TABLET: Sleek Vertical Neon Ascending Rail === */}
+        <div className="lg:hidden relative">
+          <div
+            className="absolute top-2 bottom-2 left-[15px] w-[2px] bg-gradient-to-b from-summit via-cyan-electric to-summit/25 shadow-[0_0_12px_rgba(0,229,163,0.6)]"
+            aria-hidden="true"
+          />
+          <div className="space-y-4">
+            {items.map((item, idx) => {
+              const Icon = PHASE_ICONS[idx % PHASE_ICONS.length];
+              return (
+                <motion.div
+                  key={item.phase}
+                  initial={{ opacity: 0, x: -12 }}
+                  whileInView={{ opacity: 1, x: 0 }}
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ delay: idx * 0.04, duration: 0.45 }}
+                  className="relative pl-11"
+                >
+                  {/* Luminous node on rail */}
+                  <div className="absolute left-[15px] top-5 -translate-x-1/2 flex items-center justify-center">
+                    <span className="absolute w-6 h-6 rounded-full bg-summit/20 animate-ping" />
+                    <span className="relative w-3.5 h-3.5 rounded-full bg-[#040709] border-2 border-summit shadow-[0_0_12px_rgba(0,229,163,0.95)]" />
+                  </div>
+
+                  <div className="rounded-2xl summit-panel p-4 flex items-start gap-3.5">
+                    <div className="w-10 h-10 shrink-0 rounded-xl border border-summit/30 bg-summit/[0.08] flex items-center justify-center text-summit">
+                      <Icon className="w-4 h-4 stroke-[1.7]" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2 mb-0.5">
                         <span className="font-mono text-[10px] font-semibold text-summit">
                           {item.time.replace('[', '').replace(']', '').trim()}
                         </span>
@@ -133,59 +377,18 @@ export function Timeline() {
                           · {item.tag}
                         </span>
                       </div>
-
-                      <div className="flex flex-wrap items-baseline justify-between md:justify-start gap-x-3 gap-y-0.5">
-                        <h3 className="font-display font-semibold text-base sm:text-lg text-white group-hover:text-summit transition-colors">
-                          {item.title}
-                        </h3>
-                        <span className="font-mono text-[10px] text-ice/42">
-                          {item.date}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs sm:text-sm text-ice/60 leading-relaxed">
+                      <h3 className="font-display font-bold text-base text-white">
+                        {item.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-ice/60 leading-relaxed">
                         {item.description}
                       </p>
                     </div>
-                  </motion.div>
-                ))}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          {/* Right: Glowing framed summit stage photograph */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            whileInView={{ opacity: 1, scale: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-            className="lg:col-span-6"
-          >
-            <div className="group relative rounded-2xl overflow-hidden border border-summit/25 bg-[#060E10] shadow-[0_24px_80px_rgba(0,0,0,0.7),0_0_40px_rgba(0,229,163,0.12)]">
-              <div className="aspect-[16/10] overflow-hidden">
-                <img
-                  src="https://pifxeumqxtjqogksogqu.supabase.co/storage/v1/object/public/samvit-media/summit-stage.jpg"
-                  alt="SAMVIT 2027 keynote auditorium and hackathon arena"
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-                />
-              </div>
-              <div className="absolute inset-0 bg-gradient-to-t from-[#040709]/88 via-transparent to-transparent pointer-events-none" />
-
-              <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-5 flex items-end justify-between gap-3">
-                <div>
-                  <span className="font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-summit">
-                    Main Arena · {eventConfig.meta.duration}
-                  </span>
-                  <div className="font-display font-bold text-sm sm:text-xl text-white mt-0.5">
-                    Keynotes, Build Sprints &amp; Grand Finale
                   </div>
-                </div>
-                <div className="hidden sm:flex items-center gap-2 rounded-full border border-summit/40 bg-void/75 backdrop-blur-md px-3 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-summit shrink-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-summit animate-pulse" />
-                  <span>{eventConfig.meta.date}</span>
-                </div>
-              </div>
-            </div>
-          </motion.div>
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
       </div>
     </section>

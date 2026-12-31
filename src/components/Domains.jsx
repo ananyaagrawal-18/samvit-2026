@@ -1,57 +1,164 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  BrainCircuit,
-  HeartPulse,
-  Landmark,
-  ShieldCheck,
-  ArrowRight,
-  ChevronRight,
-  X,
-  CheckCircle2,
-  ArrowUpRight,
-} from 'lucide-react';
+import { ArrowRight, X, CheckCircle2, ArrowUpRight, Sparkles } from 'lucide-react';
 import { useEvent } from '../context/EventContext';
-import { DomainVisual } from './DomainVisuals';
 import { FlowingWaveBg } from './FlowingWaveBg';
 
-const DOMAIN_ICONS = {
-  'ai-ml': BrainCircuit,
-  medtech: HeartPulse,
-  fintech: Landmark,
-  cybersecurity: ShieldCheck,
+const DOMAIN_IMAGES = {
+  'ai-ml': '/images/domain-ai.jpg',
+  fintech: '/images/domain-fintech.jpg',
+  medtech: '/images/domain-medtech.jpg',
+  cybersecurity: '/images/domain-cyber.jpg',
 };
+
+const DOMAIN_TAGLINES = {
+  'ai-ml': 'Intelligence meets innovation.',
+  fintech: 'Reimagining digital value & trust.',
+  medtech: 'Building smarter, accessible healthcare.',
+  cybersecurity: 'Autonomous defense for the connected world.',
+};
+
+function DomainCard({ domain, idx, onSelect }) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, mx: 50, my: 50, active: false });
+  const imgSrc = DOMAIN_IMAGES[domain.id] || DOMAIN_IMAGES['ai-ml'];
+  const shortLine = DOMAIN_TAGLINES[domain.id] || domain.challengeHint;
+
+  const handleMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width;
+    const y = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: (0.5 - y) * 7,
+      ry: (x - 0.5) * 7,
+      mx: x * 100,
+      my: y * 100,
+      active: true,
+    });
+  };
+
+  const resetTilt = () => setTilt({ rx: 0, ry: 0, mx: 50, my: 50, active: false });
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 28 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ delay: idx * 0.09, duration: 0.68, ease: [0.16, 1, 0.3, 1] }}
+      style={{ perspective: 1200 }}
+    >
+      <div
+        onMouseMove={handleMove}
+        onMouseLeave={resetTilt}
+        onClick={() => onSelect(domain)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect(domain);
+          }
+        }}
+        className="group relative rounded-3xl border border-summit/20 bg-[#050C0E]/90 overflow-hidden cursor-pointer transition-[transform,border-color,box-shadow] duration-200 focus:outline-none focus:ring-2 focus:ring-summit/60"
+        style={{
+          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+          borderColor: tilt.active ? 'rgba(0, 229, 163, 0.72)' : undefined,
+          boxShadow: tilt.active
+            ? '0 24px 70px rgba(0,0,0,0.72), 0 0 42px rgba(0,229,163,0.28)'
+            : '0 14px 42px rgba(0,0,0,0.5)',
+        }}
+      >
+        {/* Cursor spotlight halo */}
+        <div
+          className="pointer-events-none absolute inset-0 z-20 transition-opacity duration-300"
+          style={{
+            opacity: tilt.active ? 1 : 0,
+            background: `radial-gradient(420px circle at ${tilt.mx}% ${tilt.my}%, rgba(0,229,163,0.18) 0%, transparent 65%)`,
+          }}
+        />
+
+        {/* Animated holographic image showcase */}
+        <div className="relative aspect-[16/9.5] w-full overflow-hidden bg-[#040709]">
+          <motion.img
+            src={imgSrc}
+            alt={domain.title}
+            animate={{ scale: tilt.active ? 1.09 : [1.0, 1.05, 1.0] }}
+            transition={
+              tilt.active
+                ? { duration: 0.45, ease: 'easeOut' }
+                : { duration: 12 + idx * 2, repeat: Infinity, ease: 'easeInOut' }
+            }
+            className="w-full h-full object-cover will-change-transform"
+          />
+
+          {/* Subtle glowing scan-line sweep on hover */}
+          <div className="pointer-events-none absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-1000 ease-out bg-gradient-to-r from-transparent via-summit/25 to-transparent" />
+
+          {/* Bottom obsidian dissolve into card content */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(4,7,9,0.25) 0%, transparent 38%, rgba(5,12,14,0.88) 88%, #050C0E 100%)',
+            }}
+          />
+
+          {/* Floating track pill */}
+          <span className="absolute top-3.5 left-3.5 z-10 inline-flex items-center gap-1.5 rounded-full border border-summit/45 bg-[#040E0D]/80 backdrop-blur-md px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-summit">
+            <span className="w-1.5 h-1.5 rounded-full bg-summit animate-pulse" />
+            {domain.code}
+          </span>
+        </div>
+
+        {/* Crisp typography footer directly echoing the uploaded domain reference */}
+        <div className="relative z-10 px-5 sm:px-6 pb-5 sm:pb-6 pt-1 flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h3 className="font-display font-bold text-xl sm:text-2xl tracking-[-0.01em] text-white group-hover:text-summit transition-colors">
+              {domain.shortTitle === 'AI & ML'
+                ? 'AI / ML'
+                : domain.shortTitle === 'MEDTECH'
+                  ? 'MedTech & Healthcare'
+                  : domain.shortTitle === 'FINTECH'
+                    ? 'FinTech'
+                    : 'Cybersecurity'}
+            </h3>
+            <p className="mt-1 text-xs sm:text-sm text-ice/66 leading-relaxed">
+              {shortLine}
+            </p>
+          </div>
+
+          <span className="shrink-0 w-10 h-10 rounded-full border border-summit/35 bg-summit/[0.08] flex items-center justify-center text-summit group-hover:bg-summit group-hover:text-[#04120E] group-hover:border-summit transition-all">
+            <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </div>
+      </div>
+    </motion.article>
+  );
+}
 
 export function Domains({ onRegisterClick }) {
   const { config: eventConfig } = useEvent();
   const [activeDomain, setActiveDomain] = useState(null);
 
   return (
-    <section id="domains" className="relative py-24 sm:py-32 overflow-hidden">
+    <section id="domains" className="relative py-20 sm:py-32 overflow-hidden">
       <div className="absolute top-0 inset-x-0 h-[1px] section-seam" aria-hidden="true" />
 
       {/* Flowing translucent emerald-cyan silk mesh ribbon across background */}
-      <div className="absolute inset-0 opacity-90 pointer-events-none">
+      <div className="absolute inset-0 opacity-75 pointer-events-none">
         <FlowingWaveBg variant="domains" />
       </div>
 
-      {/* Subtle emerald aura */}
-      <div
-        className="pointer-events-none absolute top-16 right-0 w-[520px] h-[380px] rounded-full blur-[120px] opacity-20"
-        style={{ background: 'radial-gradient(circle, #00E5A3 0%, transparent 72%)' }}
-        aria-hidden="true"
-      />
-
       <div className="relative z-10 max-w-7xl mx-auto px-5 sm:px-8">
-        {/* Left-aligned editorial header (matching reference!) */}
+        {/* Section Header */}
         <motion.div
           initial={{ opacity: 0, y: 22 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.65 }}
-          className="max-w-xl mb-10 sm:mb-12 text-center sm:text-left mx-auto sm:mx-0"
+          className="max-w-2xl mb-10 sm:mb-14 text-center sm:text-left mx-auto sm:mx-0"
         >
-          <div className="inline-flex items-center gap-3 mb-3 font-mono text-[11px] uppercase tracking-[0.26em] text-summit">
+          <div className="inline-flex items-center gap-3 mb-3 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.26em] text-summit">
+            <Sparkles className="w-3.5 h-3.5" />
             <span>Hackathon Domains</span>
             <span className="w-8 h-[1px] bg-summit/55" />
           </div>
@@ -59,98 +166,32 @@ export function Domains({ onRegisterClick }) {
             Explore. Build. <span className="text-summit-accent">Disrupt.</span>
           </h2>
           <p className="mt-4 text-sm sm:text-base text-ice/66 leading-relaxed">
-            From autonomous AI systems to zero-trust security, choose your frontier and engineer a
-            breakthrough prototype in 6 hours.
+            Four high-impact innovation tracks engineered for a focused 6-hour build sprint. Click
+            any domain to explore focus areas and register your squad.
           </p>
-          <button
-            type="button"
-            onClick={() => setActiveDomain(eventConfig.domains[0])}
-            className="mt-4 inline-flex items-center gap-1.5 text-xs font-heading font-semibold text-summit hover:text-cyan-electric transition-colors"
-          >
-            <span>Inspect Track Details</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
         </motion.div>
 
-        {/* 4 Horizontal Sleek Glass Cards (matching reference row layout) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {eventConfig.domains.map((domain, idx) => {
-            const Icon = DOMAIN_ICONS[domain.id] || BrainCircuit;
-            return (
-              <motion.article
-                key={domain.id}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                transition={{ delay: idx * 0.08, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-                onClick={() => setActiveDomain(domain)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setActiveDomain(domain);
-                  }
-                }}
-                className="group relative rounded-2xl summit-panel p-5 sm:p-7 min-h-[195px] sm:min-h-[260px] flex flex-col justify-between overflow-hidden cursor-pointer transition-all duration-300 hover:-translate-y-1.5 hover:border-summit/55 hover:shadow-[0_18px_50px_rgba(0,0,0,0.55),0_0_28px_rgba(0,229,163,0.16)]"
-              >
-                {/* Hover top accent line */}
-                <div
-                  className="absolute top-0 inset-x-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity"
-                  style={{
-                    background: `linear-gradient(90deg, ${domain.accent}, #00E5A3)`,
-                  }}
-                />
-
-                {/* Top icon */}
-                <div className="flex items-start justify-between">
-                  <div
-                    className="w-14 h-14 rounded-xl flex items-center justify-center border border-summit/25 bg-summit/[0.06] group-hover:border-summit/60 transition-all"
-                    style={{ color: '#00E5A3' }}
-                  >
-                    <Icon className="w-7 h-7 stroke-[1.6]" />
-                  </div>
-                  <span className="font-mono text-[10px] tracking-[0.2em] text-ice/35 group-hover:text-summit/80 transition-colors">
-                    0{idx + 1}
-                  </span>
-                </div>
-
-                {/* Content */}
-                <div className="mt-8 flex items-end justify-between gap-3">
-                  <div>
-                    <h3 className="font-display font-bold text-lg sm:text-xl leading-snug text-white group-hover:text-summit transition-colors">
-                      {domain.shortTitle === 'AI & ML'
-                        ? 'AI & Machine Learning'
-                        : domain.shortTitle === 'MEDTECH'
-                          ? 'MedTech & Healthcare'
-                          : domain.shortTitle === 'FINTECH'
-                            ? 'FinTech'
-                            : 'Cybersecurity'}
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-ice/58 line-clamp-2">
-                      {domain.challengeHint}
-                    </p>
-                  </div>
-
-                  {/* Circular arrow button matching reference */}
-                  <span className="shrink-0 w-9 h-9 rounded-full border border-ice/18 flex items-center justify-center text-ice/65 group-hover:border-summit group-hover:bg-summit group-hover:text-[#04120E] transition-all">
-                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </motion.article>
-            );
-          })}
+        {/* Cinematic 2x2 Animated Artwork Showcase Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-7">
+          {eventConfig.domains.map((domain, idx) => (
+            <DomainCard
+              key={domain.id}
+              domain={domain}
+              idx={idx}
+              onSelect={setActiveDomain}
+            />
+          ))}
         </div>
       </div>
 
-      {/* Rich Track Detail Modal (with bespoke animated DomainVisual!) */}
+      {/* Rich Track Detail Modal */}
       <AnimatePresence>
         {activeDomain && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/82 backdrop-blur-md"
             onClick={() => setActiveDomain(null)}
           >
             <motion.div
@@ -159,14 +200,14 @@ export function Domains({ onRegisterClick }) {
               exit={{ opacity: 0, scale: 0.95, y: 12 }}
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="relative w-full max-w-xl rounded-3xl border border-summit/40 bg-[#060E10]/96 p-7 sm:p-9 shadow-[0_0_80px_rgba(0,229,163,0.18)] overflow-hidden"
+              className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-3xl border border-summit/45 bg-[#060E10]/96 p-6 sm:p-8 shadow-[0_0_80px_rgba(0,229,163,0.22)]"
             >
               <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-summit via-cyan-electric to-summit" />
               <button
                 type="button"
                 onClick={() => setActiveDomain(null)}
                 aria-label="Close track details"
-                className="absolute top-5 right-5 w-9 h-9 rounded-full border border-white/15 flex items-center justify-center text-ice/70 hover:text-white hover:border-summit/60 transition-colors"
+                className="absolute top-5 right-5 z-10 w-9 h-9 rounded-full border border-white/15 bg-void/70 flex items-center justify-center text-ice/75 hover:text-white hover:border-summit/60 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -174,19 +215,23 @@ export function Domains({ onRegisterClick }) {
               <span className="font-mono text-[10px] uppercase tracking-[0.26em] text-summit">
                 {activeDomain.code}
               </span>
-              <h3 className="mt-2 font-display font-bold text-2xl sm:text-3xl text-white">
+              <h3 className="mt-1.5 font-display font-bold text-2xl sm:text-3xl text-white">
                 {activeDomain.title}
               </h3>
 
-              <div className="my-5 h-36 rounded-2xl border border-summit/15 bg-void/70 p-2">
-                <DomainVisual id={activeDomain.id} accent="#00E5A3" />
+              <div className="my-5 rounded-2xl overflow-hidden border border-summit/25 aspect-[16/9]">
+                <img
+                  src={DOMAIN_IMAGES[activeDomain.id] || DOMAIN_IMAGES['ai-ml']}
+                  alt={activeDomain.title}
+                  className="w-full h-full object-cover"
+                />
               </div>
 
               <p className="text-sm sm:text-base text-ice/74 leading-relaxed">
                 {activeDomain.summary}
               </p>
 
-              <ul className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {activeDomain.focusAreas.map((item) => (
                   <li
                     key={item}
