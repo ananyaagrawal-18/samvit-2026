@@ -2,6 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useEvent } from './context/EventContext';
 import { CinematicIntro } from './components/CinematicIntro';
+import { FuturisticCursor } from './components/FuturisticCursor';
 import { thunderAudio } from './utils/thunderAudio';
 import { AmbientUniverse } from './components/AmbientUniverse';
 import { Navbar } from './components/Navbar';
@@ -90,19 +91,28 @@ export default function App() {
     if (authLoading) {
       return (
         <div className="min-h-screen bg-[#040709] text-summit flex items-center justify-center font-mono text-xs uppercase tracking-[0.26em]">
+          <FuturisticCursor />
           Verifying Admin Session...
         </div>
       );
     }
     return isAdminAuthenticated ? (
-      <AdminDashboard onBackToSite={() => navigateTo('/')} />
+      <>
+        <FuturisticCursor />
+        <AdminDashboard onBackToSite={() => navigateTo('/')} />
+      </>
     ) : (
-      <AdminLogin onBackToSite={() => navigateTo('/')} />
+      <>
+        <FuturisticCursor />
+        <AdminLogin onBackToSite={() => navigateTo('/')} />
+      </>
     );
   }
 
   return (
     <div className="relative min-h-screen bg-[#040709] text-[#F5F7FF]">
+      {/* Custom futuristic electric cursor across intro & site */}
+      <FuturisticCursor />
       {/* Persistent cinematic opening sequence (plays once per visit, replayable anytime) */}
       <AnimatePresence mode="wait">
         {showIntro && (
